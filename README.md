@@ -555,8 +555,8 @@ OpenAI-compatible embeddings API when the endpoint ends in `/v1` (or when
 `MNEMON_EMBED_PROTOCOL=openai` is set). OpenAI-compatible servers are
 normally probed via their `models` route; servers that do not serve that
 route (e.g. [Voyage AI](https://docs.voyageai.com)) are detected via an
-embeddings round-trip instead. For example, a local server such as
-[oMLX](https://omlx.dev) can be configured with:
+embeddings round-trip with a separate 10-second timeout. For example, a local
+server such as [oMLX](https://omlx.dev) can be configured with:
 
 ```bash
 export MNEMON_EMBED_ENDPOINT=http://127.0.0.1:18000/v1
