@@ -161,14 +161,14 @@ func (c *Client) endpointURL(route string) (string, error) {
 }
 
 // Available returns true if the embedding server responds successfully.
-// Uses a 2s timeout to avoid blocking the CLI on unresponsive servers.
+// Bounds discovery to 2 seconds to avoid blocking the CLI on unresponsive servers.
 //
 // OpenAI-compatible servers are probed via GET <endpoint>/models, the
 // conventional discovery route. Some compatible providers do not serve
 // that route at all (e.g. Voyage AI returns 404 while /embeddings works);
 // when the models route is missing (404/405/501) the probe falls back to
-// a single embedding round-trip, so availability reflects the endpoint
-// the client actually depends on.
+// a single embedding round-trip with its own 10-second timeout, so
+// availability reflects the endpoint the client actually depends on.
 func (c *Client) Available() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -184,7 +184,9 @@ func (c *Client) Available() bool {
 		return true
 	}
 	if c.protocol == ProtocolOpenAI && (status == 404 || status == 405 || status == 501) {
-		return c.probeEmbed(ctx)
+		embedCtx, cancelEmbed := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelEmbed()
+		return c.probeEmbed(embedCtx)
 	}
 	return false
 }
@@ -221,7 +223,7 @@ func (c *Client) probeEmbed(ctx context.Context) bool {
 }
 
 // embedWithContext is Embed with a caller-supplied context so the
-// availability probe can enforce its 2s deadline.
+// availability probe can enforce its deadline.
 func (c *Client) embedWithContext(ctx context.Context, text string) ([]float64, error) {
 	req := embedRequest{Model: c.model, Input: text}
 	if c.dims > 0 {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestProtocolAutoDetect(t *testing.T) {
@@ -226,6 +227,30 @@ func TestOpenAIAvailableFallbackRejectsAuthFailure(t *testing.T) {
 	c := NewClient()
 	if c.Available() {
 		t.Fatal("expected Available() false when fallback probe returns 401")
+	}
+}
+
+func TestOpenAIAvailableFallbackAllowsSlowEmbedding(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/embeddings":
+			select {
+			case <-time.After(2200 * time.Millisecond):
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"data":[{"embedding":[1.0,2.0]}]}`))
+			case <-r.Context().Done():
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("MNEMON_EMBED_ENDPOINT", srv.URL+"/v1")
+	if !NewClient().Available() {
+		t.Fatal("expected availability when the embedding probe outlasts model discovery")
 	}
 }
 
