@@ -27,6 +27,20 @@ func testDB(t *testing.T) *DB {
 	return db
 }
 
+func TestOpenConfiguresBusyTimeout(t *testing.T) {
+	db := testDB(t)
+	db.conn.SetMaxIdleConns(0)
+	for range 2 {
+		var timeout int
+		if err := db.conn.QueryRow("PRAGMA busy_timeout").Scan(&timeout); err != nil {
+			t.Fatal(err)
+		}
+		if timeout != 5000 {
+			t.Fatalf("busy_timeout = %d, want 5000 milliseconds", timeout)
+		}
+	}
+}
+
 func makeInsight(id, content string, importance int) *model.Insight {
 	now := time.Now().UTC()
 	return &model.Insight{
