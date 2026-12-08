@@ -140,6 +140,32 @@ func IntentAwareRecall(db *store.DB, query string, queryVec []float64,
 // build the known-entity set) does not scan the table twice.
 func IntentAwareRecallFrom(db *store.DB, all []*model.Insight, query string, queryVec []float64,
 	queryEntities []string, limit int, intentOverride *Intent) (RecallResponse, error) {
+	return IntentAwareRecallFiltered(db, all, query, queryVec, queryEntities, limit, intentOverride, Filter{})
+}
+
+// Filter limits smart recall to insights whose stored category and source equal
+// these values, the exact match basic recall applies. An empty field matches any.
+type Filter struct {
+	Category string
+	Source   string
+}
+
+func (f Filter) apply(all []*model.Insight) []*model.Insight {
+	matching := make([]*model.Insight, 0, len(all))
+	for _, ins := range all {
+		if (f.Category == "" || string(ins.Category) == f.Category) &&
+			(f.Source == "" || ins.Source == f.Source) {
+			matching = append(matching, ins)
+		}
+	}
+	return matching
+}
+
+// IntentAwareRecallFiltered is IntentAwareRecallFrom within filter. It applies
+// before every candidate and result cutoff, and graph traversal stays among the
+// matching insights. Any active insight can still mark a result superseded.
+func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string, queryVec []float64,
+	queryEntities []string, limit int, intentOverride *Intent, filter Filter) (RecallResponse, error) {
 
 	// Step 1: Intent determination
 	var intent Intent
@@ -154,9 +180,17 @@ func IntentAwareRecallFrom(db *store.DB, all []*model.Insight, query string, que
 	weights := GetWeights(intent)
 	params := getTraversalParams(intent)
 
+	filtered := filter != (Filter{})
+	if filtered {
+		all = filter.apply(all)
+	}
+
 	// Cache only this query's scalar signals and ranked transitions it visits.
 	// Full vectors and token sets need not survive their first scoring pass.
 	cache := newRecallCache(db, all, queryVec, weights)
+	if filtered {
+		cache.confine()
+	}
 	hasEmbeddings := len(cache.similarities) > 0
 
 	// Step 2: Multi-signal anchor selection via RRF
