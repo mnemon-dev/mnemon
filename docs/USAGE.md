@@ -292,6 +292,13 @@ Verbose output reports `meta.intent` and `meta.intent_source` (`auto` or
 `override`), including when there are no results. `--basic` bypasses intent
 selection entirely.
 
+**Import flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--dry-run` | `false` | Validate the draft file without writing to the database |
+| `--no-diff` | `false` | Skip deduplication; insert all insights as new |
+
 ### Graph Operations
 
 ```bash
