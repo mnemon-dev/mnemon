@@ -281,7 +281,7 @@ func Open(dataDir string) (*DB, error) {
 	dbPath := filepath.Join(dataDir, "mnemon.db")
 	// mmap lets cold reads skip a syscall and a copy per page; recall's random
 	// edge and insight reads are where a cold open spends its time.
-	conn, err := sql.Open("sqlite", dbPath+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=mmap_size(268435456)")
+	conn, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=mmap_size(268435456)")
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
