@@ -200,7 +200,7 @@ func assertCommandHelpSeparation(t *testing.T, root string) {
 	wantMnemon := []string{
 		"agency", "completion", "embed", "forget", "gc", "help", "import", "link", "log", "memory-agent",
 		"recall", "receipt", "records", "related", "remember", "search", "serve", "setup", "show", "status",
-		"store", "update", "viz", "web",
+		"store", "triage", "update", "viz", "web",
 	}
 	if got := cobraTopLevelCommands(mnemon); !slices.Equal(got, wantMnemon) {
 		t.Errorf("mnemon top-level commands = %v, want %v", got, wantMnemon)
