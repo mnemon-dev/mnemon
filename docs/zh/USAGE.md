@@ -210,6 +210,9 @@ mnemon forget <id>
 | `--excerpt-chars` | `240` | 每条 `--brief` 摘要最多包含的 Unicode 字符数 |
 | `--verbose` | `false` | 输出完整召回响应（signals、meta、时间戳） |
 
+`--cat` 和 `--source` 按存储值精确匹配（区分大小写）；同时指定时须两者都匹配。
+智能召回与 `--basic` 均适用。
+
 默认紧凑输出针对 LLM/agent 消费优化，包含 `id`、`content`、`category`、
 `importance`、`intent`、`matched_via`、`confidence` 和 `score`。使用
 `--verbose` 可恢复包含 signals、遍历元数据和时间戳的完整响应。置信度标签只在
