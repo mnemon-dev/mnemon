@@ -500,6 +500,34 @@ and does not establish that the current model can produce new ones.
 `ollama_available` is retained for compatibility with existing scripts;
 new integrations should use `embedding_available` and `protocol`.
 
+### Triage recalled IDs with examples (experimental)
+
+Suppose a release checklist was useful for this task, but a similar checklist
+for a different product was not. Give `triage` those two full IDs and the IDs
+of new candidates from `recall --brief`:
+
+```bash
+mnemon triage --used "$useful" --skipped "$irrelevant" "$first" "$second"
+```
+
+Repeat either flag for more examples. Use distinct IDs, up to 128 examples
+in total and 128 candidates. All must come from one store embedded with the
+same model and settings. The store can detect dimension mismatches but does
+not record model identity. No embedding server is needed for this step.
+
+`results` follows candidate order. Each `id` gets a `decision`: `include` if
+the nearest used example wins, `skip` if the nearest skipped example wins,
+or `abstain` with a `reason`. For comparable vectors, `used` and `skipped`
+each give the nearest example's `id` and cosine `similarity` (not a probability).
+The winner must reach `--min-similarity` (default 0.85) and lead by at least
+`--min-margin` (default 0.05). Ties always abstain. Tune these heuristics on
+your own examples.
+
+Missing, deleted, superseded or unusable candidates get `abstain`. An unusable
+example fails the whole request rather than dropping evidence from one side.
+Review abstentions yourself. Labels apply only to this invocation; triage
+does not increment access counts, change rankings or learn from recall hits.
+
 ### Backfilling existing insights
 
 If you configure an embedding provider after already using mnemon, existing insights won't have embeddings. Backfill them in one command:
