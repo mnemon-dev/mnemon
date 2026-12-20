@@ -1,5 +1,0 @@
-lead
-edge
-payment
-platform
-data

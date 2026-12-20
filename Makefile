@@ -16,13 +16,7 @@ MNEMON_LDFLAGS := -s -w -X github.com/mnemon-dev/mnemon/cmd.version=$(VERSION)
 DETERMINISTIC_PKGS := \
 	. \
 	./cmd \
-	./cmd/agency \
 	./cmd/memory \
-	./internal/agency \
-	./internal/agency/client \
-	./internal/agency/attach \
-	./internal/agency/authority \
-	./internal/agency/artifact \
 	./internal/records \
 	./internal/retrieval \
 	./internal/localrpc \
@@ -40,9 +34,6 @@ DETERMINISTIC_PKGS := \
 	./internal/memory/store \
 	./internal/memory/web \
 	./web \
-	./test/mnemond/architecture \
-	./test/mnemond/observer \
-	./test/mnemond/domainops/trace \
 	./test/deploy/...
 
 TESTDATA_PKGS := \

@@ -1,3 +1,0 @@
-subject=deployment-window
-resolution=delay-deployment
-basis=verified-red-signal
