@@ -325,12 +325,15 @@ describe("graph physics drag response", () => {
     pinContainerCoords(cy);
     cy.pan({ x: 400, y: 300 });
 
-    // Drag node a far outside its cluster and release it there.
+    // Use a fixed corner of the 800 × 600 viewport. A relative drag from a
+    // random layout can land next to the node's eventual reset position.
     const a = cy.getElementById("a");
     const grab = a.renderedPosition();
-    const dropClient = { x: grab.x + 160, y: grab.y - 110 };
+    const dropClient = { x: 720, y: 80 };
     fire(canvas, "mousedown", { clientX: grab.x, clientY: grab.y });
     fire(window, "mousemove", { clientX: dropClient.x, clientY: dropClient.y });
+    expect(a.renderedPosition().x).toBeCloseTo(dropClient.x, 1);
+    expect(a.renderedPosition().y).toBeCloseTo(dropClient.y, 1);
     const drop = { ...a.position() };
     fire(window, "mouseup", { clientX: dropClient.x, clientY: dropClient.y });
     vi.advanceTimersByTime(8000); // neighbors rebound and cool down
