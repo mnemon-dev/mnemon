@@ -105,6 +105,12 @@ archives:
       - LICENSE
       - src: docs/horizon-README.md
         dst: README.md
+      - src: docs/horizon-v1-abi.md
+        dst: .
+        strip_parent: true
+      - src: docs/HORIZON_UPGRADING.md
+        dst: .
+        strip_parent: true
       - CHANGELOG.md
       - src: internal/horizon/store/LICENSE.v8
         dst: .

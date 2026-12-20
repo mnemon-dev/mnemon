@@ -1,53 +1,30 @@
-# Mnemon Horizon Storage Upgrading & Rollback Guide
+# Mnemon Horizon storage upgrades and rollback
 
-Mnemon Horizon stores per-tenant state inside `<data-root>/users/<userKey>/` while keeping model billing ledgers in a separate private `budget.db` (`--budget-file` / `memoryConfig.budgetFile`) outside tenant storage migrations.
+Horizon stores tenant data under `<data-root>/users/<userKey>/`. New unified stores use `horizon.db`. Legacy split stores use `records.db`, `memory-index.db` (or `memory-agent.db`) and `memory-views.db`. The model budget ledger is separate from the tenant databases. Check the configured `budgetFile` and the default `model-budget.db` under the data root.
 
-## 1. Storage Layouts & Schema Versioning
+## Before upgrading
 
-Horizon supports two tenant file layouts sharing identical SQLite schemas:
+1. Stop the server and any local writers. Keep the previous binary and configuration.
+2. Take a consistent backup of the entire data root, including manifests and any SQLite sidecar files. Save the CLI state directory and any separately configured ledger as well. Keep credentials private.
+3. Test the new binary on a copy of the backup. Use the absolute root containing `users/`. Compare source counts and verify representative records and their citations before switching the live service.
 
-| Layout | Files per Tenant | Default For |
-|---|---|---|
-| **Unified (`unified`)** | `horizon.db` (+ `horizon-storage.json`) | New `mnemon-horizon serve` tenants |
-| **3-DB Split (`split`)** | `records.db`, `memory-index.db` (or `memory-agent.db`), `memory-views.db` | Pre-Horizon tenants (`ecc6de89`) and `rollback-export` output |
+## Verify and migrate offline
 
-Business schema versions (`schema_migrations`, currently `CurrentBusinessSchemaVersion = 2`) are tracked separately from layout format (`unified` vs `split`). Opening either layout runs idempotent, additive schema migrations (`records_v2_streams_receipts_attachments`, `overlay_v2_composed_memories`, `aux_v2_candidates_versions_subscriptions`).
-
-## 2. Verifying, Migrating & Rolling Back (`0` Model Calls)
-
-Always stop writer processes (so `--data-root` lock is released and WAL checkpoints cleanly) before running offline storage commands:
-
-```sh
-# Inspect SHA-256 revision digests and all table/index invariants across every tenant
-mnemon-horizon storage verify --data-dir /absolute/data-root
-
-# Migrate legacy 3-DB tenants to Unified horizon.db (archives *.pre-horizon.bak, leaves budget.db untouched)
-mnemon-horizon storage migrate --data-dir /absolute/data-root
-
-# Roll back Unified horizon.db tenants to legacy 3-DB split layout (archives horizon.db.rolled-back.bak)
-mnemon-horizon storage rollback-export --data-dir /absolute/data-root
+```bash
+mnemon-horizon storage verify --data-dir /absolute/path/to/copy
+# Only for a legacy split layout being migrated to unified storage
+mnemon-horizon storage migrate --data-dir /absolute/path/to/copy
+mnemon-horizon storage verify --data-dir /absolute/path/to/copy
 ```
 
-All three commands execute strictly with `modelCalls == 0`.
+These commands run without model calls. Switching between `serve --mode full` and `serve --mode lite` uses the same storage layout. Stop the running process before restarting in another mode.
 
-## 3. Compatibility with Pinned Baseline `ecc6de89`
+## Pending session records
 
-When rolling back to the pinned pre-Horizon baseline `ecc6de89`:
+A message written before its session position was known can be enriched while it is still pending. Resubmit its original source ID, record ID, role and exact text with a fresh operation ID and the original session position. The [HTTP reference](horizon-v1-abi.md) gives a working record and maintenance plan.
 
-- **What `ecc6de89` supports directly**:
-  - Reading and writing raw records, documents, and sources (`records.db`), reading/updating consolidated `overlays` and `timelines` (`memory-index.db` / `memory-agent.db`), and reading/rebuilding built Views (`views` rows with `serial >= 1` and populated search snapshots).
-- **What stays parked safely in extension metadata**:
-  - Unbuilt virtual View definitions (`serial == 0` or `search == null`) are moved into `horizon_ext_unbuilt_views` during `rollback-export` so `ecc6de89`'s strict `ViewStore.load` (`s.Serial < 1`) does not reject `/views/list` or `/views/read`.
-  - Horizon v4.1 extended structures (`composed_memories`, `view_subscriptions`, `view_versions`, `view_candidates`, `source_attachments`, `source_streams`, `write_receipts`) remain stored intact in SQLite extension tables ignored by `ecc6de89`.
-- **Re-upgrading to v4.1**:
-  - Opening the rolled-back 3-DB directory directly or running `mnemon-horizon storage migrate` restores `horizon_ext_unbuilt_views` rows back into `views` (`INSERT OR IGNORE`, preserving any built View written by `ecc6de89`), re-activates subscriptions, attachments, and composed memories, and automatically marks existing Views as `needsRefresh: true` whenever source records changed during the `ecc6de89` interval.
-  - Note: Do not claim `ecc6de89` executes v4.1-only workflows while rolled back; extension relationships are preserved dormant for v4.1 re-upgrade.
+The update preserves the record generation, chunk IDs and source text. Read the new versions from the receipt before using version checks. Replaying the same position is idempotent. If a different position is already set, the record has been consolidated or the version check fails, inspect the conflict before retrying. Never infer session order from the import time.
 
-## 4. Switching Between Lite and Full Runtime Modes
+## Roll back
 
-Lite mode (`--mode lite` or `--lite`) and Full mode (`--mode full`, default) share the exact same `--data-root` and database schema:
-
-1. Stop incoming requests and shut down the running `mnemon-horizon serve` process cleanly so in-flight operations settle.
-2. Restart with `--lite` / `--mode lite` or `--mode full`.
-
-No data migration is required. Running in Lite mode hides orchestration endpoints (`/v1/sources/*`, `/v1/views/*`, `/v1/workspace/*`, `/v1/citations/*` return HTTP `404 {"code":"lite_mode_disabled",...}`) while preserving all existing View definitions, published versions, attachments, and consumer subscriptions untouched on disk for when Full mode is re-enabled.
+Stop all writers and preserve the upgraded directory separately. Restore the verified pre-upgrade snapshot to a separate location and start the previous binary with its matching configuration. Reconcile any operations and budget usage since the snapshot before resuming writes. The CLI exposes `storage verify` and `storage migrate` only. Keep a pre-upgrade copy for rollback.

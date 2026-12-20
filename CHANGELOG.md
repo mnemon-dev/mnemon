@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - Byte-accurate source resolution (`resolve`), incremental/watch directory sync (`sync`), SHA-based file move tracking, and `sqlguard`-enforced read-only SQL querying (`query`).
 - Standalone `mnemon-horizon` database binary (`mnemon-horizon_<version>_<os>_<arch>`, Homebrew cask `mnemon-dev/tap/mnemon-horizon`):
   - Unified SQLite (`horizon.db`) evidence-witnessed structured memory graph organizing versioned `Source` records into `Event`, `Fact`, `Directive`, `Thread`, and `View` projections with deterministic timeline identities.
-  - Serverless local CLI (`--local`) with pre-flight operation journaling and `/v1/*` HTTP service mode (`full` and `lite`), including built-in consolidation (`E`), citation resolution, versioned `View` subscriptions/delivery ACKs, and witness-verified declarative `/v1/maintain` transactions.
-  - Strict compile-time package isolation across `mnemon`, `mnemon-index`, and `mnemon-horizon` (`TestArchIsolation`), leaving the main `@mnemon-dev/mnemon` CLI and `mnemon.db` behavior unchanged.
+  - Serverless local CLI (`--local`) with pre-flight operation journaling and `/v1/*` HTTP service mode (`full` and `lite`), including built-in consolidation (`E`), citation resolution, evidence-based `View` composition, and witness-verified declarative `/v1/maintain` transactions.
+  - Strict compile-time package isolation across `mnemon`, `mnemon-index`, and `mnemon-horizon` (`TestArchIsolation`), keeping classic Memory on `mnemon.db` without automatic migration.
 - `mnemon setup --target alma` installs a skill, a `mem` shim, and one
   `app.ready` hook into `~/.config/alma/`. Alma does not inject hook stdout into
   the model context, so the integration does not use the lifecycle-hook shape:

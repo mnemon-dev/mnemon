@@ -74,7 +74,7 @@ func addServeFlags(cmd *cobra.Command, defaultKeyEnv string) {
 func newProductServeCommand(buildVersion string, hooks processHooks) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Serve the Mnemon Horizon Memory Engine HTTP API (/v1/sources/*, /v1/views/*, /v1/workspace/*, /v1/events)",
+		Short: "Serve the Mnemon Horizon HTTP API and event stream",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runServe(cmd, "mnemon-horizon serve", buildVersion, hooks)

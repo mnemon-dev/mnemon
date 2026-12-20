@@ -47,6 +47,11 @@ jobs:
       - name: Run deterministic test suite
         run: make test
 
+      - name: Verify engine quickstarts
+        run: |
+          make build-index build-horizon
+          python3 scripts/test-engine-quickstarts.py bin
+
       - name: Test npm distribution tooling
         run: npm test --prefix npm/cli
 

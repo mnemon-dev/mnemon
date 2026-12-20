@@ -1,103 +1,58 @@
 # Mnemon Horizon (`mnemon-horizon`)
 
-`mnemon-horizon` is a standalone, pure-Go (`CGO_ENABLED=0`) evidence-witnessed structured memory database engine (`horizon.db`). It stores versioned `Source` records and chunks, organizes durable `Event`, `Fact`, `Directive`, `Thread`, and `View` graphs with deterministic timeline identities, and supports both serverless local execution and multi-tenant `/v1/*` HTTP service mode.
+Horizon stores versioned source records and their chunks in SQLite (`horizon.db`). Events, facts, directives, threads and views can be traced back to the stored evidence. The standalone binary is distributed as `mnemon-horizon_<version>_<os>_<arch>` and via the `mnemon-dev/tap/mnemon-horizon` Homebrew cask.
 
-> **Distribution channels**: `mnemon-horizon_<version>_<os>_<arch>` release archives and the `mnemon-dev/tap/mnemon-horizon` Homebrew cask distribute `mnemon-horizon` as an independent engine alongside `mnemon-index` (`mnemon-dev/tap/mnemon-index`) and the classic `mnemon` CLI (`@mnemon-dev/mnemon`).
+## Local quickstart
 
----
+Run this Bash example from the directory containing `mnemon-horizon`. The function uses a temporary home and a clean environment so that the example runs without a server, provider settings or model calls.
 
-## 1. Zero-Model Local Quickstart (Serverless `horizon.db`)
-
-Verify the binary:
-
+<!-- test:quickstart -->
 ```bash
-./mnemon-horizon --version
+root="$(mktemp -d)"
+horizon_demo() {
+  env -i PATH="$PATH" HOME="$root" ./mnemon-horizon "$@" \
+    --local --data-root "$root/data" --state-dir "$root/state" --user-id demo
+}
+
+horizon_demo write "All tenant state lives in unified horizon.db under WAL mode." \
+  --source project-notes --id adr-001 --role document \
+  --locator file:adr-001 --title "SQLite WAL Mode"
+horizon_demo search "unified horizon.db WAL" --source project-notes
+horizon_demo op last
 ```
 
-Write a record and search it directly against a local data directory (0 model calls, no background daemon required):
+The write returns record `adr-001` and its chunk references. Search returns the original sentence with citations. The last operation should have the search result's `opId` and state `succeeded`.
 
+## Files and batches
+
+Continue in the same shell to write a document or read a batch from stdin. Use one record object per line, with a stable ID for each record in the source.
+
+<!-- test:quickstart -->
 ```bash
-export DATA_ROOT="$(mktemp -d)"
-export STATE_DIR="$(mktemp -d)"
-
-# 1. Add a record (automatically journals opId before execution)
-./mnemon-horizon add \
-  --local \
-  --data-root "$DATA_ROOT" \
-  --state-dir "$STATE_DIR" \
-  --user-id demo \
-  --source project-notes \
-  --id adr-001 \
-  --title "SQLite WAL Mode" \
-  --content "All tenant state lives in unified horizon.db under WAL mode."
-
-# 2. Run zero-model lexical BM25 search
-./mnemon-horizon search "unified horizon.db WAL" \
-  --local \
-  --data-root "$DATA_ROOT" \
-  --state-dir "$STATE_DIR" \
-  --user-id demo \
-  --source project-notes
-
-# 3. Inspect the durable operation receipt
-./mnemon-horizon op last \
-  --local \
-  --data-root "$DATA_ROOT" \
-  --state-dir "$STATE_DIR" \
-  --user-id demo
+printf '%s\n' '# Release policy' 'Keep one receipt per operation.' > "$root/policy.md"
+horizon_demo write --source project-notes --role document --id policy --file "$root/policy.md"
+horizon_demo write --source discussion --jsonl - <<'JSONL'
+{"id":"m1","role":"user","content":"Which database?","position":{"session":"sample","ordinal":1}}
+{"id":"m2","role":"assistant","content":"SQLite.","position":{"session":"sample","ordinal":2}}
+JSONL
 ```
 
----
+`mnemon-index export` produces a JSON array of sessions. Convert each message to a record before using `--jsonl`. The [session import guide](https://github.com/mnemon-dev/mnemon/blob/master/docs/horizon-session-import.md) includes a conversion example.
 
-## 2. Syncing Markdown Directories or JSONL Record Streams
+## HTTP server
 
-Sync a local Markdown directory directly into a versioned `Source`, or pipe canonical JSONL records (for example from `mnemon-index export`) into `mnemon-horizon add --jsonl -`:
-
-```bash
-mkdir -p "$DATA_ROOT/sample-docs"
-cat > "$DATA_ROOT/sample-docs/release-policy.md" <<'EOF'
-# Release Policy
-Batch writes roll back atomically and every opId identifies at most one operation per tenant.
-EOF
-
-./mnemon-horizon source sync docs-vault "$DATA_ROOT/sample-docs" \
-  --local \
-  --data-root "$DATA_ROOT" \
-  --state-dir "$STATE_DIR" \
-  --user-id demo
-
-./mnemon-horizon search "Batch writes roll back atomically" \
-  --local \
-  --data-root "$DATA_ROOT" \
-  --state-dir "$STATE_DIR" \
-  --user-id demo \
-  --source docs-vault
-```
-
----
-
-## 3. Running the HTTP Server (`/v1/*`)
-
-Start the HTTP v1 server (`--mode full` by default, or `--lite` for `/v1/add` + `/v1/search` + `/v1/operations/*`):
+Run a separate local service in a new directory. Keep the generated owner key private. Remote CLI commands use `--url http://127.0.0.1:8090` and the same `HORIZON_API_KEY` environment variable.
 
 ```bash
-export HORIZON_API_KEY="replace-with-strong-api-key-at-least-16-chars"
-export HORIZON_ADMIN_TOKEN="$(./mnemon-horizon admin token)"
-
-./mnemon-horizon serve \
-  --listen 127.0.0.1:8090 \
-  --admin-listen 127.0.0.1:8091 \
-  --data-root "$DATA_ROOT" \
-  --auth-key-env HORIZON_API_KEY \
-  --admin-token-env HORIZON_ADMIN_TOKEN
+export HORIZON_API_KEY="$(./mnemon-horizon admin token)"
+./mnemon-horizon serve --listen 127.0.0.1:8090 --data-root "$(mktemp -d)" \
+  --auth-key-env HORIZON_API_KEY --consolidate off
 ```
 
-Configure LLM providers for built-in consolidation (`E`), grounded search (`G`), and `View` builds via `--memory-config /abs/path/to/memory-config.json` (or `~/.config/mnemon-horizon/memory-config.json`). Without model configuration, `mnemon-horizon` runs in deterministic model-free mode (raw storage, citation resolution, lexical search, saved `View` reads/subscriptions/ACKs, and witness-verified declarative `/v1/maintain` mutations).
+For built-in consolidation, configure a provider and run the server with automatic consolidation enabled. `--local` selects in-process execution. Model configuration and environment variables can still enable provider calls in that mode.
 
-See [Horizon v1 ABI](horizon-v1-abi.md) and [Horizon Upgrading & Rollback](HORIZON_UPGRADING.md) for full API and storage details.
+See the [v1 HTTP and CLI reference](horizon-v1-abi.md) for permissions and the [upgrade guide](HORIZON_UPGRADING.md) for storage checks and rollback.
 
----
+## License
 
-## 4. License
-
-Apache-2.0 (`LICENSE`). Bundled third-party notices: `LICENSE.v8` and `LICENSE.memory-agent`.
+Apache-2.0 (`LICENSE`). Bundled third-party notices are in `LICENSE.v8` and `LICENSE.memory-agent`.
