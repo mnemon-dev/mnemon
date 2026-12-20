@@ -32,6 +32,33 @@ db="$sample/index.db"
 
 正常情况下，`codex:demo` 包含两条消息。最后一条命令使用检索结果中的 `message_uid` 回读原文。预期返回 `status: verified`、`hashVerified: true` 和用户的原始问题。
 
+## 校验已保存的引用
+
+将通过校验的 `resolve` 结果中的 `messageUid` 和 `contentSha256` 一起保存。回读时将校验值原样传给 `--sha256`，在 Go 中使用 `ResolveRequest.ExpectedSHA256`。会话索引可能返回截短的摘要，对引文自行计算完整 SHA-256 可能得到不同的值。
+
+以下可选示例需要 Python 3。在同一个终端中继续运行，保留生成的文件供后续校验。
+
+<!-- test:quickstart -->
+```bash
+ref="$sample/reference.txt"
+./mnemon-index resolve --db "$db" --uid "session://codex/demo#user/m1" | python3 -c '
+import json, sys
+hit = json.load(sys.stdin)
+if hit["status"] != "verified" or not hit["hashVerified"]:
+    sys.exit(1)
+print(hit["messageUid"])
+print(hit["contentSha256"])
+' > "$ref"
+
+{
+  IFS= read -r uid
+  IFS= read -r digest
+} < "$ref"
+./mnemon-index resolve --db "$db" --uid "${uid:?}" --sha256 "${digest:?}"
+```
+
+使用引文前请同时检查 `status` 和 `hashVerified`。即使命令执行成功，也可能返回 `modified` 或 `missing`。
+
 ## 命令速查
 
 | 命令 | 输入和行为 |

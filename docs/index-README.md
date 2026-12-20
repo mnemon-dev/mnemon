@@ -32,6 +32,33 @@ db="$sample/index.db"
 
 Expect two messages in `codex:demo`. The last command uses the `message_uid` from the search result. It should return `status: verified`, `hashVerified: true` and the original question.
 
+## Verify a saved reference
+
+Save `messageUid` and `contentSha256` from a verified `resolve` result together. Pass the exact value back to `--sha256` (in Go, `ResolveRequest.ExpectedSHA256`). The session index can return a shortened digest. Computing a full SHA-256 of the quote can give a different value.
+
+This optional example continues in the same shell and uses Python 3. Keep the resulting file for later checks.
+
+<!-- test:quickstart -->
+```bash
+ref="$sample/reference.txt"
+./mnemon-index resolve --db "$db" --uid "session://codex/demo#user/m1" | python3 -c '
+import json, sys
+hit = json.load(sys.stdin)
+if hit["status"] != "verified" or not hit["hashVerified"]:
+    sys.exit(1)
+print(hit["messageUid"])
+print(hit["contentSha256"])
+' > "$ref"
+
+{
+  IFS= read -r uid
+  IFS= read -r digest
+} < "$ref"
+./mnemon-index resolve --db "$db" --uid "${uid:?}" --sha256 "${digest:?}"
+```
+
+Check both `status` and `hashVerified` before using the quote. A successful command can still report `modified` or `missing`.
+
 ## Command guide
 
 | Command | Input and behavior |

@@ -61,12 +61,15 @@ def check(binaries, tmp, docs):
         versions.add(match[1])
     assert len(versions) == 1, f"Engine versions differ: {versions}"
 
-    sync, search, query, resolved = example(docs / "index-README.md", tmp, env)
+    sync, search, query, resolved, reread = example(docs / "index-README.md", tmp, env)
     assert sync["messagesWritten"] == 2
     assert search["rows"][0]["message_uid"] == resolved["messageUid"] == "session://codex/demo#user/m1"
     assert query["rows"] == [{"agent": "codex", "message_count": 2, "session_uid": "codex:demo"}]
     assert resolved["status"] == "verified" and resolved["hashVerified"]
     assert resolved["quote"] == "SQLite WAL busy timeout"
+    assert resolved["contentSha256"] and reread["status"] == "verified" and reread["hashVerified"]
+    for key in ("messageUid", "contentSha256", "quote"):
+        assert reread[key] == resolved[key], f"Saved reference changed: {key}"
 
     write, result, receipt, document, discussion = example(docs / "horizon-README.md", tmp, env)
     assert write["record"]["id"] == "adr-001"
