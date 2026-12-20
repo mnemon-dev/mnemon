@@ -32,31 +32,57 @@ type TriageResult struct {
 	Skipped  *TriageMatch `json:"skipped,omitempty"`
 }
 
-// Triage compares candidates to the nearest example on each side. All IDs
-// must come from one embedding space; the store does not record reader identity.
-func Triage(db *store.DB, candidates []string, opts TriageOptions) ([]TriageResult, error) {
+// Validate checks the full request before the CLI opens or migrates a store.
+func (opts TriageOptions) Validate(candidates []string) error {
 	// Bound both the SQLite parameter count and the pairwise comparisons.
 	if len(candidates) == 0 || len(candidates) > 128 {
-		return nil, fmt.Errorf("triage requires 1 to 128 candidates")
+		return fmt.Errorf("triage requires 1 to 128 candidates")
 	}
 	if len(opts.Used) == 0 || len(opts.Skipped) == 0 || len(opts.Used)+len(opts.Skipped) > 128 {
-		return nil, fmt.Errorf("provide both --used and --skipped examples (128 total at most)")
+		return fmt.Errorf("provide both --used and --skipped examples (128 total at most)")
 	}
 	if !(opts.MinSimilarity > 0 && opts.MinSimilarity <= 1) {
-		return nil, fmt.Errorf("--min-similarity must be in (0, 1]")
+		return fmt.Errorf("--min-similarity must be in (0, 1]")
 	}
 	if !(opts.MinMargin >= 0 && opts.MinMargin <= 2) {
-		return nil, fmt.Errorf("--min-margin must be in [0, 2]")
+		return fmt.Errorf("--min-margin must be in [0, 2]")
 	}
 	ids := slices.Concat(opts.Used, opts.Skipped, candidates)
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" || seen[id] {
-			return nil, fmt.Errorf("examples and candidates must have nonempty, distinct IDs")
+			return fmt.Errorf("examples and candidates must have nonempty, distinct IDs")
 		}
 		seen[id] = true
 	}
+	return nil
+}
 
+// Cosines are dimensionless and bounded. Ignore roundoff for ties and
+// inclusive thresholds, even with --min-margin 0 or --min-similarity 1.
+const triageEpsilon = 1e-12
+
+func nearestTriageMatch(v []float64, group []string, examples map[string][]float64) *TriageMatch {
+	var best TriageMatch
+	for i, id := range group {
+		sim := embed.CosineSimilarity(v, examples[id])
+		if math.Abs(sim) >= 1-triageEpsilon {
+			sim = math.Copysign(1, sim)
+		}
+		if i == 0 || sim > best.Similarity {
+			best = TriageMatch{ID: id, Similarity: sim}
+		}
+	}
+	return &best
+}
+
+// Triage compares candidates to the nearest example on each side. All IDs
+// must come from one embedding space; the store does not record model identity.
+func Triage(db *store.DB, candidates []string, opts TriageOptions) ([]TriageResult, error) {
+	if err := opts.Validate(candidates); err != nil {
+		return nil, err
+	}
+	ids := slices.Concat(opts.Used, opts.Skipped, candidates)
 	var blobs map[string][]byte
 	var superseded map[string]bool
 	err := db.InTransaction(func() error {
@@ -107,17 +133,6 @@ func Triage(db *store.DB, candidates []string, opts TriageOptions) ([]TriageResu
 		dimensions = len(v)
 		examples[id] = v
 	}
-	nearest := func(v []float64, group []string) *TriageMatch {
-		var best TriageMatch
-		for i, id := range group {
-			sim := embed.CosineSimilarity(v, examples[id])
-			if i == 0 || sim > best.Similarity {
-				best = TriageMatch{ID: id, Similarity: sim}
-			}
-		}
-		return &best
-	}
-
 	results := make([]TriageResult, len(candidates))
 	for i, id := range candidates {
 		v, reason := vector(id)
@@ -126,12 +141,13 @@ func Triage(db *store.DB, candidates []string, opts TriageOptions) ([]TriageResu
 		if reason != "" {
 			continue
 		}
-		r.Used, r.Skipped = nearest(v, opts.Used), nearest(v, opts.Skipped)
+		r.Used, r.Skipped = nearestTriageMatch(v, opts.Used, examples), nearestTriageMatch(v, opts.Skipped, examples)
 		used, skipped := r.Used.Similarity, r.Skipped.Similarity
+		gap := math.Abs(used - skipped)
 		switch {
-		case max(used, skipped) < opts.MinSimilarity:
+		case max(used, skipped) < opts.MinSimilarity*(1-triageEpsilon):
 			r.Reason = "no_support"
-		case used == skipped || math.Abs(used-skipped) < opts.MinMargin:
+		case gap <= triageEpsilon || gap+triageEpsilon < opts.MinMargin:
 			r.Reason = "ambiguous"
 		case used > skipped:
 			r.Decision = "include"

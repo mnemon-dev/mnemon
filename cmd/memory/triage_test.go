@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +30,7 @@ func TestTriageStoredExamples(t *testing.T) {
 		"a": {10, 1, 0}, "b": {7, 9, 0}, "far": {0, 0, 1},
 		"tie": {2, 1, 0}, "close": {2, 0.9, 0}, "wrong": {1, 0},
 		"stale": {1, 0, 0}, "deleted": {1, 0, 0}, "empty": nil,
+		"parallel": {1, 1, 0}, "scaled": {3, 3, 0}, "copy": {1, 1, 0}, "opposite": {-1, -1, 0},
 		"zero": {0, 0, 0}, "nan": {math.NaN(), 0, 0},
 	} {
 		insertTestInsight(t, db, id, "private body "+id, "test", "2026-01-01T00:00:00Z")
@@ -95,6 +97,14 @@ func TestTriageStoredExamples(t *testing.T) {
 		math.Abs(a.Skipped.Similarity-34/(5*math.Sqrt(101))) > 1e-6 {
 		t.Fatalf("wrong nearest evidence: %+v %+v", a.Used, a.Skipped)
 	}
+	tie := decide("--used", "parallel", "--skipped", "scaled", "--min-margin", "0", "copy")
+	if len(tie) != 1 || tie[0].Decision != "abstain" || tie[0].Reason != "ambiguous" {
+		t.Fatalf("parallel examples must tie even at a zero margin: %+v", tie)
+	}
+	exact := decide("--used", "parallel", "--skipped", "opposite", "--min-similarity", "1", "--min-margin", "2", "copy")
+	if len(exact) != 1 || exact[0].Decision != "include" || exact[0].Used.Similarity != 1 || exact[0].Skipped.Similarity != -1 {
+		t.Fatalf("exact cosine endpoints must meet inclusive thresholds: %+v", exact)
+	}
 	flipped := decide("--skipped", "used", "--used", "skipped", "b", "a")
 	if len(flipped) != 2 || flipped[0].Decision != "include" || flipped[1].Decision != "skip" {
 		t.Fatalf("decisions did not follow the supplied outcomes: %+v", flipped)
@@ -132,5 +142,21 @@ func TestTriageStoredExamples(t *testing.T) {
 	after, err := os.ReadFile(db.Path())
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("snapshot changed: %v", err)
+	}
+}
+
+func TestTriageRejectsInvalidArgumentsBeforeOpeningStore(t *testing.T) {
+	oldDir, oldStore, oldReadOnly := dataDir, storeName, readOnly
+	t.Cleanup(func() { dataDir, storeName, readOnly = oldDir, oldStore, oldReadOnly })
+	dataDir, storeName, readOnly = filepath.Join(t.TempDir(), "absent"), "triage", false
+	cmd := newTriageCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--used", "duplicate", "--skipped", "duplicate", "candidate"})
+	if err := cmd.Execute(); err == nil {
+		t.Fatal("accepted conflicting labels")
+	}
+	if _, err := os.Stat(dataDir); !os.IsNotExist(err) {
+		t.Fatalf("invalid arguments initialized the data directory: %v", err)
 	}
 }

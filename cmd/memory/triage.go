@@ -21,6 +21,9 @@ This experimental step uses stored vectors only. It returns include, skip or
 abstain in input order, without recording access or changing recall rankings.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := opts.Validate(args); err != nil {
+				return err
+			}
 			db, err := openDB()
 			if err != nil {
 				return fmt.Errorf("open database: %w", err)
