@@ -95,60 +95,50 @@ oplog (
 
 ## 3.4 系统架构
 
-Mnemon 只发布一个可执行文件，但组合了两条刻意隔离的产品路径。Memory 继续
-使用根级命令；Agency 只位于 `mnemon agency ...`。共享可执行文件不会合并
-两者的状态或 authority。
+Mnemon 仓库包含三个严格解耦、零相互包依赖的纯 Go SQLite 数据库二进制（由 `internal/horizon/arch_isolation_test.go` 静态强制约束）：
 
 ```
-                         mnemon
-                            |
-              +-------------+-------------+
-              |                           |
-        根级 Memory 命令           mnemon agency ...
-              |                           |
-  model / graph / search / store    View / Intent / admission
-  embed / import / setup assets     Artifact / peer / attachment
-              |                           |
-       命名 Memory store            项目 .mnemon/agency
+                 github.com/mnemon-dev/mnemon
+                              |
+       +----------------------+----------------------+
+       |                      |                      |
+     mnemon             mnemon-index          mnemon-horizon
+       |                      |                      |
+  根级 Memory CLI      pkg/sessioninput        Serverless CLI
+  MAGMA 四图模型       pkg/index (FTS5,        与 HTTP /v1/* ABI
+  + Web 知识工作台     Trigram, sqlguard)      证据见证图谱库
+       |                      |                      |
+   mnemon.db               index.db             horizon.db
 ```
 
-Memory 路径拥有知识存储与检索；Agency 路径为已有 Agent Runtime 提供持久责任
-与受准入后果。其规范对象和 package 边界见
-[mnemond 协议](../mnemond/protocol.md)。
+- **`mnemon`**：宿主 LLM 监督式主动记忆 CLI（`remember`、`recall`、`search`、`triage`、`setup`、`web`），使用命名 `mnemon.db` 存储。
+- **`mnemon-index`**：独立的多宿主会话（88+ 格式）与本地 Markdown/文档全文索引库（`index.db`），支持 FTS5 + Trigram 检索、字节级原文解析与只读 SQL 守卫。
+- **`mnemon-horizon`**：独立的证据见证型结构化记忆图谱库（`horizon.db`），管理 `Source`、`Chunk`、`Event`、`Fact`、`Directive`、`Thread` 与 `View` 投影。
 
 **项目代码结构：**
 
 ```
 mnemon/
-├── main.go                    # 进程入口
+├── main.go                    # 经典 mnemon CLI 入口
 ├── cmd/
-│   ├── root.go                # 组合单一产品命令
-│   ├── memory/                # 根级 Memory 命令与 Memory flags
-│   └── agency/                # `mnemon agency` 用户命令
+│   ├── root.go                # 根级 mnemon 命令组装
+│   ├── memory/                # 原生 Memory 命令与 flags
+│   ├── mnemon-index/          # 独立 mnemon-index 二进制入口
+│   ├── mnemon-horizon/        # 独立 mnemon-horizon 二进制入口
+│   └── horizon/               # Horizon Serverless 与 HTTP CLI 命令实现
+├── pkg/
+│   ├── sessioninput/          # 公共 88+ 编码 Agent 会话解析库
+│   └── index/                 # 公共 SQLite FTS5/Trigram 索引库与 sqlguard
 ├── internal/
-│   ├── model/                 # Memory Insight 与 Edge 值
-│   ├── graph/                 # 四图建边与遍历
-│   ├── search/                # Recall、Intent 检测与去重
-│   ├── embed/                 # 可选 Ollama embedding
-│   ├── importdraft/           # Memory 草稿校验与导入
-│   ├── store/                 # Memory SQLite 持久化
-│   ├── setup/                 # Memory runtime 集成与内嵌资产
-│   ├── agency/                # 不可变 Agency 协议值与投影
-│   ├── authority/             # View 封装、Intent 准入、唯一持久事实写入
-│   ├── artifact/              # 内容寻址的不可变证据
-│   ├── peerlink/              # 可替换的认证 peer transport
-│   ├── daemon/                # 本地 authority 进程组合与生命周期
-│   ├── agencyclient/          # Runtime 面向的 terminal 与 replay journal
-│   └── attach/                # Agency Hook、guide 与工具投影
-├── test/mnemond/              # Agency 边界与场景测试
-├── testdata/mnemond/          # 仅含数据的 Agency fixture
+│   ├── memory/                # 原生 Memory（model, graph, search, embed, store, setup, web）
+│   ├── horizon/               # Horizon 引擎（store, view, consolidate, retrieve, workspace, api）
+│   └── localrpc/              # 本地有界 NDJSON 传输层
 └── scripts/e2e_test.sh        # Memory CLI 端到端测试
 ```
 
 ## 3.5 Memory 数据目录布局
 
-下面的用户级目录只属于 Memory。Agency 的独立项目状态位于
-`<project>/.mnemon/agency/`。
+下面的用户级目录属于经典 `mnemon` Memory（`mnemon-index` 与 `mnemon-horizon` 分别使用各自独立的 `--db` / `--data-root` 目录）：
 
 ```
 ~/.mnemon/

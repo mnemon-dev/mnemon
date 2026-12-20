@@ -1,4 +1,0 @@
-evidence
-challenger
-verifier
-resolver

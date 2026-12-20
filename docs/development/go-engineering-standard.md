@@ -1,8 +1,7 @@
 # Go Engineering Standard
 
 - **Status:** project-wide engineering contract
-- **Applies to:** hand-written Go code in both the Memory and Agency product
-  surfaces
+- **Applies to:** hand-written Go code in Memory, Index and Horizon
 - **Priority:** correctness and safety > clarity > simplicity > reuse > source-line reduction
 
 This document defines how Mnemon uses Go to keep long-lived code understandable,
@@ -46,8 +45,7 @@ responsibilities MUST remain distinct:
   projections MUST be generated from it or exhaustively parity-validated
   against it; independent unchecked discriminator lists are prohibited.
 
-This split applies to every new Event-like design, not only to the current
-Agency protocol.
+This split applies to every new Event-like design.
 
 ## 2. Package and ownership design
 
@@ -261,18 +259,16 @@ configuration source; it must not grow a parallel evidence ledger.
 
 ## 10. Executable gates
 
-The repository exposes three independently invoked test levels:
+The repository exposes two independently invoked Go test targets.
 
 ```sh
 make test              # deterministic CI: unit, projection, and static architecture
-make test-integration  # opt-in CLI E2E, timing, race, process, and Docker boundaries
-make test-live         # explicit paid Pi/DeepSeek evaluation
+make test-integration  # CLI end-to-end tests, full Go suite and race checks
 ```
 
-Regular CI runs only `make test` and must not depend on real daemon readiness,
-wall-clock scenario outcomes, Docker, or a provider. Integration deliberately
-rechecks the complete Agency surface under race, process, and Docker
-boundaries; paid provider evaluation remains a separate explicit gate. Focused
+Regular CI runs `make test` and must not depend on real daemon readiness,
+wall-clock scenario outcomes, Docker, or a provider. Integration rechecks
+the CLI and packages under the race detector where applicable. Focused
 packages may be invoked directly during development, but do not add another
 umbrella target.
 

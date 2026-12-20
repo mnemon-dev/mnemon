@@ -1,6 +1,8 @@
 # Mnemon Memory — 用法与参考
 
-> 你不需要自己运行 Memory 命令 — agent 会在 Hook 和 Skill 指引下执行。本文档只介绍根命名空间下的 Memory CLI，供理解能力、调试和高级手动操作使用。持久 Agent 工作与 Peer 协作请参阅 [Agency Preview 指南](AGENCY.md)。
+[English](../USAGE.md) · **中文**
+
+> 你不需要自己运行 Memory 命令 — agent 会在 Hook 和 Skill 指引下执行。本文档介绍根命名空间下的 Memory CLI（`mnemon`），供理解能力、调试和高级手动操作使用。关于独立会话索引库与结构化记忆库，请参阅 [`mnemon-index`](index-README.md) 与 [`mnemon-horizon`](horizon-README.md)。
 
 ---
 
@@ -247,6 +249,7 @@ ENTITY。新增语言忽略成对引号/代码引用中的词语；英/中文引
 mnemon recall '¿Por qué elegimos PostgreSQL?' --intent WHY --verbose
 mnemon recall 'हमने PostgreSQL कब चुना?' --intent WHEN --verbose
 mnemon recall 'Was ist PostgreSQL?' --intent ENTITY --verbose
+mnemon recall 'PostgreSQL index tuning' --intent GENERAL --verbose
 ```
 
 `--intent WHY|WHEN|ENTITY|GENERAL` 与语言无关，优先于自动检测：WHY 为原因、

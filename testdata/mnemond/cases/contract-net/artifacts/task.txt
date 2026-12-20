@@ -1,3 +1,0 @@
-job=compress-dataset
-input_bytes=1200
-required_output_bytes=600

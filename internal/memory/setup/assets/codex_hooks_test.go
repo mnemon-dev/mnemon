@@ -88,6 +88,13 @@ func isolatedBin(t *testing.T) string {
 		if err != nil {
 			t.Skipf("%s not found; Codex hooks require it", tool)
 		}
+		if tool == "python3" {
+			if out, err := exec.Command(p, "-c", "import sys; print(sys.executable)").Output(); err == nil {
+				if realPy := strings.TrimSpace(string(out)); realPy != "" {
+					p = realPy
+				}
+			}
+		}
 		if err := os.Symlink(p, filepath.Join(bin, tool)); err != nil {
 			t.Fatalf("symlink %s: %v", tool, err)
 		}

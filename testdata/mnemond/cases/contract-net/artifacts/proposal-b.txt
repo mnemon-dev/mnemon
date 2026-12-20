@@ -1,3 +1,0 @@
-bidder=bidder-b
-cost=4
-output_bytes=600
