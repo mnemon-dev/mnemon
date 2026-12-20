@@ -152,10 +152,11 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 				return fmt.Errorf("query insights: %w", err)
 			}
 
-			for _, r := range results {
-				_ = db.IncrementAccessCount(r.ID)
+			ids := make([]string, len(results))
+			for i, r := range results {
+				ids[i] = r.ID
 			}
-			db.LogOp("recall:basic", "", fmt.Sprintf("q=%s hits=%d", keyword, len(results)))
+			db.LogRead("recall:basic", "", fmt.Sprintf("q=%s hits=%d", keyword, len(results)), ids)
 			if recBrief {
 				brief := make([]briefResult, 0, len(results))
 				for _, result := range results {
@@ -205,10 +206,11 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 		if err != nil {
 			return fmt.Errorf("recall: %w", err)
 		}
-		for _, r := range resp.Results {
-			_ = db.IncrementAccessCount(r.Insight.ID)
+		ids := make([]string, len(resp.Results))
+		for i, r := range resp.Results {
+			ids[i] = r.Insight.ID
 		}
-		db.LogOp("recall", "", fmt.Sprintf("q=%s hits=%d", keyword, len(resp.Results)))
+		db.LogRead("recall", "", fmt.Sprintf("q=%s hits=%d", keyword, len(resp.Results)), ids)
 
 		if recVerbose {
 			return enc.Encode(resp)
