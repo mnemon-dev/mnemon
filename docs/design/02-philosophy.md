@@ -30,11 +30,6 @@ This means:
 - **Stronger judgment capability**: An Opus-class LLM evaluates candidate links, not gpt-4o-mini
 - **LLM swappable**: The same Binary + Skill works across Claude Code, Cursor, or any LLM CLI
 
-This engine and [Mnemon Agency](../AGENCY.md) share a
-hook-native, LLM-led, protocol-constrained stance. Their authority remains
-separate: Memory owns memory operations, while Agency owns project-local
-Agency admission and durable lifecycle state.
-
 ## 2.2 Tools are Organs, Skills are Textbooks
 
 This philosophy can be understood through a game development analogy:

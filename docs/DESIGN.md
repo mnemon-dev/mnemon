@@ -6,10 +6,7 @@
 
 Mnemon is a persistent memory system designed for LLM agents. It adopts the **LLM-Supervised** pattern: the host LLM acts as external orchestrator of a standalone memory binary through symbolic CLI interfaces, while the binary handles deterministic storage, graph indexing, and lifecycle management. Memory is organized as a four-graph knowledge structure with temporal, entity, causal, and semantic edges. The `mnemon` memory engine remains one Go binary + SQLite, with no external API dependencies.
 
-This document describes the Memory engine. The same `mnemon` executable also
-provides [Mnemon Agency](AGENCY.md), an optional local authority for durable
-Agent work and peer collaboration. Memory and Agency keep separate state and
-authority even though they share one executable.
+This document describes the classic `mnemon` Memory engine (`mnemon.db`). For the standalone session & document index database and structured memory graph database shipped in this repository, see [`mnemon-index`](index-README.md) and [`mnemon-horizon`](horizon-README.md).
 
 ---
 
@@ -25,9 +22,7 @@ The current engine's LLM-Supervised pattern, Hook-native / LLM-led / Protocol-co
 
 ### [3. Core Concepts & Architecture](design/03-concepts.md)
 
-The Insight/Edge data model, database schema (SQLite WAL), single-executable
-Memory/Agency boundary, current package structure, and Memory isolation through
-named stores.
+The Insight/Edge data model, database schema (SQLite WAL), three-binary package isolation (`mnemon`, `mnemon-index`, `mnemon-horizon`), current package structure, and Memory isolation through named stores.
 
 ### [4. Graph Model & Structural Theory](design/04-graph-model.md)
 
@@ -46,11 +41,6 @@ Effective Importance (EI) decay formula, immunity rules, auto-pruning, GC comman
 Runtime-native integration through runtime-specific `SKILL.md`, a shared
 `guide.md`, supported hooks or extensions, agent-led memory decisions, setup
 automation, and lightweight reviewed markdown evolution.
-
-### [Mnemon Agency Preview](AGENCY.md)
-
-How to add durable work, receipts, and optional peer collaboration to an
-existing Agent Runtime, including its current maturity and compatibility boundary.
 
 ### [8. Design Decisions & Future Direction](design/08-decisions.md)
 

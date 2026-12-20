@@ -20,6 +20,34 @@ builds:
     goarch:
       - amd64
       - arm64
+  - id: mnemon-index
+    main: ./cmd/mnemon-index
+    binary: mnemon-index
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+  - id: mnemon-horizon
+    main: ./cmd/mnemon-horizon
+    binary: mnemon-horizon
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
 
 archives:
   - id: default
@@ -36,10 +64,52 @@ archives:
       - LICENSE
       - README.md
       - CHANGELOG.md
-      - src: internal/records/LICENSE.v8
+      - src: internal/horizon/store/LICENSE.v8
         dst: .
         strip_parent: true
-      - src: internal/memoryagent/LICENSE.memory-agent
+      - src: internal/horizon/LICENSE.memory-agent
+        dst: .
+        strip_parent: true
+  - id: index
+    ids:
+      - mnemon-index
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "mnemon-index_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - src: docs/index-README.md
+        dst: README.md
+      - CHANGELOG.md
+      - src: internal/horizon/store/LICENSE.v8
+        dst: .
+        strip_parent: true
+      - src: internal/horizon/LICENSE.memory-agent
+        dst: .
+        strip_parent: true
+  - id: horizon
+    ids:
+      - mnemon-horizon
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "mnemon-horizon_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - src: docs/horizon-README.md
+        dst: README.md
+      - CHANGELOG.md
+      - src: internal/horizon/store/LICENSE.v8
+        dst: .
+        strip_parent: true
+      - src: internal/horizon/LICENSE.memory-agent
         dst: .
         strip_parent: true
 
@@ -74,7 +144,7 @@ homebrew_casks:
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     homepage: "https://github.com/mnemon-dev/mnemon"
-    description: "Persistent memory and durable agency for LLM agents"
+    description: "Persistent memory for LLM agents"
     # The binary is ad hoc/linker-signed only (not notarized), so the cask
     # download carries com.apple.quarantine and Gatekeeper kills the first
     # launch. Strip the attribute from the staged binary so the user needs no
@@ -93,6 +163,40 @@ homebrew_casks:
           run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/mnemon"]
         end
       end
+  - name: mnemon-index
+    ids:
+      - index
+    binaries:
+      - mnemon-index
+    repository:
+      owner: mnemon-dev
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    homepage: "https://github.com/mnemon-dev/mnemon"
+    description: "Standalone local session and document SQLite index engine for LLM agents"
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/mnemon-index"]
+        end
+      end
+  - name: mnemon-horizon
+    ids:
+      - horizon
+    binaries:
+      - mnemon-horizon
+    repository:
+      owner: mnemon-dev
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    homepage: "https://github.com/mnemon-dev/mnemon"
+    description: "Standalone evidence-witnessed structured memory database for LLM agents"
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/mnemon-horizon"]
+        end
+      end
 
 release:
   github:
@@ -102,4 +206,4 @@ release:
   prerelease: auto
   name_template: "v{{.Version}}"
   header: |
-    v{{.Version}} ships Mnemon Memory and the local Agency authority in one `mnemon` binary.
+    v{{.Version}} ships classic `mnemon` Memory, standalone `mnemon-index` session & document index database, and standalone `mnemon-horizon` structured memory database.

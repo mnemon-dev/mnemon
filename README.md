@@ -29,12 +29,7 @@
 
 LLM agents forget everything between sessions. Context compaction drops critical decisions, cross-session knowledge vanishes, and long conversations push early information out of the window.
 
-Mnemon gives your agent persistent, cross-session memory — a four-graph knowledge store with intent-aware recall, importance decay, and automatic deduplication. The `mnemon` memory path remains one local binary with zero API keys and one setup command.
-
-Mnemon ships one executable with two separate surfaces. Memory stays at the
-`mnemon` root; [Agency Preview](docs/AGENCY.md) lives at `mnemon agency ...` and adds
-durable, project-local responsibility and effect admission to an existing Pi
-agent. Agency does not replace Memory or the Agent Runtime.
+Mnemon gives your agent persistent, cross-session memory — a four-graph knowledge store with intent-aware recall, importance decay, and automatic deduplication. The `mnemon` memory CLI remains a single local binary with zero API keys and one setup command, while standalone [`mnemon-index`](docs/index-README.md) (`index.db`) and [`mnemon-horizon`](docs/horizon-README.md) (`horizon.db`) ship alongside it as dedicated SQLite database engines for multi-agent session indexing and evidence-witnessed structured memory.
 
 > **Claude Max / Pro subscriber?** Mnemon works entirely through your existing subscription — no separate API key required. Your LLM subscription *is* the intelligence layer. Two commands and you're done.
 
@@ -121,10 +116,9 @@ installations, run the npm install command once and ensure the npm global bin
 directory precedes the old executable on `PATH`; subsequent `mnemon update`
 calls are npm-managed.
 
-Windows supports the core Memory commands. Agency remains unavailable on
-Windows until its local authority boundary has native Windows security.
+Windows, macOS, and Linux support the full Memory CLI.
 
-**From source** (macOS / Linux):
+**From source** (macOS / Linux / Windows):
 
 ```bash
 git clone https://github.com/mnemon-dev/mnemon.git && cd mnemon
@@ -135,20 +129,7 @@ make install
 
 ```bash
 mnemon --version
-mnemon agency --version
 ```
-
-### Agency (Preview · Pi-first)
-
-```bash
-mnemon agency setup --runtime pi --project-root .
-```
-
-Set up each project once, then use Pi normally. Agency is available on macOS
-and Linux and remains independent from Memory: `mnemon setup --target pi --yes`
-enables Memory, while the command above enables Agency. See the
-[Agency guide](docs/AGENCY.md) for its operating model, Preview compatibility
-boundary, and optional peers.
 
 ### [Claude Code](https://github.com/anthropics/claude-code)
 
@@ -577,10 +558,13 @@ mnemon embed --status
 ## Development
 
 ```bash
-make build          # build the single mnemon executable
-make install        # build + install to $GOBIN
-make test           # run deterministic CI tests
-make test-integration  # opt-in CLI E2E and Agency boundary tests
+make build          # build the classic mnemon executable
+make build-index    # build the standalone mnemon-index database binary
+make build-horizon  # build the standalone mnemon-horizon database binary
+make build-all      # build all three standalone binaries
+make install        # build + install all three binaries to $GOBIN
+make test           # run deterministic CI tests across all engines
+make test-integration  # opt-in CLI E2E and race verification suites
 mnemon setup        # interactive setup
 mnemon setup --eject  # remove all integrations
 make help           # show all targets
@@ -590,38 +574,27 @@ make help           # show all targets
 
 See [Development and Deployment](docs/DEPLOYMENT.md) for Docker, Compose, Ollama embedding, and release setup.
 
-## Optional Memory Agent and AML backend
+## Standalone Database Engines (`mnemon-index` & `mnemon-horizon`)
 
-The [Memory Agent](docs/memory-service.md) exposes the v0.3.4 AML evaluation
-engine through explicit `mnemon memory-agent ...` commands. It stores original
-records, builds a source-linked memory index, and returns evidence for an agent
-to answer from. Reads and consolidation require separately configured models.
+In addition to the classic `mnemon` Memory CLI (`mnemon.db`, distributed via `@mnemon-dev/mnemon`, `mnemon_<version>_<os>_<arch>`, and `mnemon-dev/tap/mnemon`), this repository ships two standalone, zero-CGO SQLite database models with strict package isolation:
 
-Existing `remember`, `recall`, `search`, `setup`, hooks, and the Web library keep
-using native Memory and `mnemon.db`. No automatic migration, model activation,
-or switch of the default engine is performed. Build this branch to use the new
-commands; opening a PR does not update the published CLI or npm release.
+- **[`mnemon-index`](docs/index-README.md) (`index.db`)** — Standalone session and document index database (`mnemon-index_<version>_<os>_<arch>`, `brew install --cask mnemon-dev/tap/mnemon-index`). Parses 88+ coding-agent session formats (`pkg/sessioninput`) and local Markdown directories into a hybrid FTS5 + trigram SQLite database (`pkg/index`) with final-reply turn extraction, rollout lineage ordering, byte-accurate source resolution (`resolve`), and read-only SQL guard enforcement (`query`).
+- **[`mnemon-horizon`](docs/horizon-README.md) (`horizon.db`)** — Standalone evidence-witnessed structured memory graph database (`mnemon-horizon_<version>_<os>_<arch>`, `brew install --cask mnemon-dev/tap/mnemon-horizon`). Organizes versioned `Source` records into `Event`, `Fact`, `Directive`, `Thread`, and `View` structures with deterministic timeline identities, operating either as a serverless local CLI (`--local`) or an HTTP `/v1/*` kernel (supporting built-in consolidation and witness-verified declarative `/v1/maintain` transactions).
 
-`mnemon memory-agent aml-serve` adds the AML Add/Search API with per-user stores,
-bounded background consolidation, authentication and budgets. Its operational
-surface includes readiness, metrics, redacted logs, traces and read-only
-inspection. See the [AML adapter runbook](docs/aml-adapter.md),
-[Admin API](docs/admin-api.md), and [Inspect API](docs/inspect-api.md).
-The separate hosted console, frontend UI/UX, design prototypes and private
-evaluation data are outside this source snapshot.
+Existing `mnemon` commands (`remember`, `recall`, `search`, `triage`, `setup`, hooks, and Web UI) keep using native Memory (`mnemon.db`) with zero automatic migration or coupling.
 
 ## Documentation
 
-- [Agency Preview](docs/AGENCY.md) — maturity boundary, Pi setup, operating model, completion semantics, and optional peers
-- [Go Engineering Standard](docs/development/go-engineering-standard.md) — maintainability, concurrency, persistence, testing, and review thresholds
-- [Design & Architecture](docs/DESIGN.md) — current engine architecture, algorithms, integration design
-- [Memory Usage & Reference](docs/USAGE.md) — root Memory commands, import, receipts, and embedding support
-- [Optional Memory Agent](docs/memory-service.md) — v0.3.4 baseline, explicit configuration, records and evidence Views
+- [Design & Architecture](docs/DESIGN.md) — classic Memory engine architecture, MAGMA four-graph algorithms, and integration design
+- [Memory Usage & Reference](docs/USAGE.md) — root Memory commands, triage, import, receipts, and embedding support
 - [Memory Import Guide](docs/IMPORT.md) — schema and LLM prompt for importing historical chats
 - [Architecture Diagrams](docs/diagrams/) — system architecture, pipelines, lifecycle management
-- [Memory Agent (experimental)](experimental/memory-agent/) — research preview of Mnemon as a memory agent on DSH, with Jev as its System 1 decision model; paper, code and run records
-- [AML adapter runbook](docs/aml-adapter.md) — the Agent Memory Leaderboard service as memory cloud instances: install, open, operate, alerts, data deletion
-- [Admin API](docs/admin-api.md) — an instance's admin listener: token, private bind, metrics, readiness, status and store overview
+- [Mnemon Index Quickstart](docs/index-README.md) — standalone `mnemon-index` (`index.db`) commands, session indexing, and read-only SQL guard
+- [Mnemon Horizon Quickstart](docs/horizon-README.md) — standalone `mnemon-horizon` (`horizon.db`) serverless CLI and `/v1/*` HTTP service
+- [Horizon v1 ABI Specification](docs/horizon-v1-abi.md) — `/v1/*` endpoints, execution modes, tokens, CLI tree, and schema invariants
+- [Session & Document Ingestion](docs/horizon-session-import.md) — 88+ agent session coverage, turn boundaries, and canonical record ingestion
+- [Horizon Upgrading & Rollback](docs/HORIZON_UPGRADING.md) — unified `horizon.db` storage layout, offline verification, and mode switching
+- [Go Engineering Standard](docs/development/go-engineering-standard.md) — maintainability, concurrency, persistence, testing, and review thresholds
 
 ## Star History
 

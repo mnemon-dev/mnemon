@@ -6,9 +6,7 @@
 
 Mnemon 是一个为 LLM agent 设计的持久化记忆系统。它采用 **LLM-Supervised** 模式：宿主 LLM 作为独立记忆 Binary 的外部编排者，通过符号化 CLI 接口交互，而 Binary 负责确定性的存储、图索引和生命周期管理。记忆以四图知识结构组织 — temporal、entity、causal、semantic 四种 edge。`mnemon` 记忆引擎仍以一个 Go binary + SQLite 实现，不依赖任何外部 API。
 
-本文档描述 Memory 引擎。同一个 `mnemon` 可执行文件还提供可选的
-[Mnemon Agency](AGENCY.md)，用于保存持久工作、回执与 peer 协作。Memory 与
-Agency 虽然共享可执行文件，但状态和 authority 彼此独立。
+本文档描述经典 `mnemon` Memory 引擎（`mnemon.db`）。关于同仓库并列发布的独立会话与文档索引库及结构化记忆图谱库，请参阅 [`mnemon-index`](../index-README.md) 与 [`mnemon-horizon`](../horizon-README.md)。
 
 ---
 
@@ -24,8 +22,7 @@ Mnemon 存在的原因 — LLM agent 的失忆问题、传统方案的结构性�
 
 ### [3. 核心概念与架构](design/03-concepts.md)
 
-Insight/Edge 数据模型、数据库 Schema（SQLite WAL）、单可执行文件中的
-Memory/Agency 边界、当前 package 结构，以及通过命名 Store 实现的 Memory 隔离。
+Insight/Edge 数据模型、数据库 Schema（SQLite WAL）、三独立数据库二进制包隔离（`mnemon`、`mnemon-index`、`mnemon-horizon`）、当前 package 结构，以及通过命名 Store 实现的 Memory 隔离。
 
 ### [4. 图模型与结构理论](design/04-graph-model.md)
 
@@ -44,11 +41,6 @@ MAGMA 四图模型（temporal、entity、causal、semantic），LLM 注意力与
 Runtime 原生集成：各 runtime 的 `SKILL.md`、共享 `guide.md`、受支持的 hook
 或 extension、agent 主导的记忆判断、setup 自动化，以及经过 review 的轻量
 Markdown 演化。
-
-### [Mnemon Agency Preview](AGENCY.md)
-
-说明如何把持久工作、回执和可选 peer 协作接入已有 Agent Runtime，以及当前
-成熟度与兼容边界。
 
 ### [8. 设计决策与未来方向](design/08-decisions.md)
 

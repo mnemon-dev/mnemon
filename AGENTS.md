@@ -2,21 +2,14 @@
 
 ## Development
 
-- Build the single product executable with `go build -o mnemon .`.
-- Run `make test` for the deterministic CI suite. It excludes real daemon
-  readiness, CLI E2E, wall-clock scenarios, Docker, and provider calls.
-- Run `make test-integration` explicitly for CLI E2E plus Agency
-  timing, race, process, and Docker boundaries; it is not a regular CI gate.
-- Run `make test-live` only when explicitly validating the paid Pi/DeepSeek
-  scenarios.
-- Treat `cmd/memory` and `cmd/agency` as command namespaces within the single
-  `mnemon` executable. Keep existing Memory commands at the root; expose Agency
-  through `mnemon agency ...`. `mnemond` remains the local daemon/protocol role,
-  not a second executable.
-- Keep mnemond boundary suites under `test/mnemond` and their data-only fixtures
-  under `testdata/mnemond`.
-- Treat `.claude/`, `.codex/`, `.openclaw/`, and similar host directories as
-  local projection surfaces, not canonical project state.
+- Build the classic Memory CLI with `make build` (`go build -o bin/mnemon .`), or build all three standalone database binaries (`mnemon`, `mnemon-index`, `mnemon-horizon`) with `make build-all`.
+- Run `make test` for the deterministic CI suite across all three engines. It excludes CLI E2E shell scripts, race sweeps, Docker, and live provider calls.
+- Run `make test-integration` explicitly for CLI E2E, full package tests, and `-race` verification.
+- Keep the three database models strictly decoupled (enforced by `internal/horizon/arch_isolation_test.go`):
+  - `mnemon` (`cmd/memory`, `internal/memory/...`, `web/`): classic active Agent Memory CLI over `mnemon.db`.
+  - `mnemon-index` (`cmd/mnemon-index`, `pkg/sessioninput`, `pkg/index`): standalone session & document SQLite FTS5/trigram index and read-only `sqlguard` over `index.db` (zero `internal/*` imports).
+  - `mnemon-horizon` (`cmd/mnemon-horizon`, `cmd/horizon`, `internal/horizon/...`): standalone evidence-witnessed structured memory graph database over `horizon.db`.
+- Treat `.claude/`, `.codex/`, `.openclaw/`, and similar host directories as local projection surfaces, not canonical project state.
 
 ## Go Engineering
 
@@ -42,7 +35,7 @@
   Commit title plus one or two focused body paragraphs, with bullets only when
   they improve scanning.
 - Choose the commit type by the primary project effect:
-  - `feat` for new developer-facing or Agency capabilities.
+  - `feat` for new developer-facing capabilities.
   - `fix` for correctness repairs.
   - `test` for tests, eval scenarios, or fixtures that do not add a new
     reusable capability.

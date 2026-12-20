@@ -29,18 +29,7 @@
 
 LLM 智能体在会话之间会遗忘一切。上下文压缩丢失关键决策，跨会话知识消失，长对话将早期信息推出窗口。
 
-Mnemon 为你的 LLM 提供持久的跨会话记忆 — 四图知识存储、意图感知检索、重要度衰减、自动去重。`mnemon` 记忆路径仍是一个本地二进制，零 API 密钥，一条命令完成部署。
-
-Mnemon 只发布一个 `mnemon` 可执行文件，同时提供两套相互独立的能力：根级
-Memory 命令保存跨会话知识；Preview 阶段的 `mnemon agency ...` 为项目内 Agent
-提供持久、受约束的协作状态。Agency 以 Pi 为首个 Runtime 集成，详情见
-[Agency 指南](AGENCY.md)。
-
-本分支新增可选的 [Memory Agent 与 AML 后端](../memory-service.md)，采用 v0.3.4
-参评实现。现有 `remember`、`recall`、`search`、`setup`、hooks 和 Web 功能继续使用
-原有 Memory 与 `mnemon.db`；新引擎需要显式调用并单独配置，不自动迁移数据或切换默认链路。
-本次公开包含必要的 AML 接口、运行保障及日志、指标、追踪和只读检查能力，不包含独立控制台、
-前端 UI/UX、界面原型或私有评测数据。提交 PR 不会更新已发布的 CLI 或 npm 版本。
+Mnemon 为你的 LLM 提供持久的跨会话记忆 — 四图知识存储、意图感知检索、重要度衰减、自动去重。主 `mnemon` 记忆 CLI 依然是零 API 密钥、一条命令部署的单一本地二进制；同时本仓库还并列提供两个独立的纯 Go SQLite 专用数据库引擎：[`mnemon-index`](../index-README.md)（`index.db`，多宿主会话与文档全文索引库）与 [`mnemon-horizon`](../horizon-README.md)（`horizon.db`，证据见证型结构化记忆图谱库）。现有 `remember`、`recall`、`search`、`triage`、`setup`、hooks 与 Web 功能继续完整使用原有 `mnemon.db`，互不干扰。
 
 > **Claude Max / Pro 订阅用户？** Mnemon 完全通过你现有的订阅运作——不需要额外的 API 密钥。你的 LLM 订阅*本身*就是智能层。两条命令即可完成。
 
@@ -103,10 +92,9 @@ Homebrew、`go install`、源码构建及其他 Node 包管理器安装的版本
 各自原来的安装方式。迁移时请先执行一次 npm 安装命令，并确保 npm 全局 bin 目录
 在 `PATH` 中排在旧可执行文件之前；此后的 `mnemon update` 将由 npm 管理。
 
-Windows 支持核心 Memory 命令。Agency 的本地权威边界完成原生 Windows
-安全实现前，在 Windows 上保持不可用。
+Windows、macOS 与 Linux 均支持完整 Memory 命令。
 
-**从源码构建**（macOS / Linux）：
+**从源码构建**（macOS / Linux / Windows）：
 
 ```bash
 git clone https://github.com/mnemon-dev/mnemon.git && cd mnemon
@@ -117,19 +105,7 @@ make install
 
 ```bash
 mnemon --version
-mnemon agency --version
 ```
-
-### Agency（Preview · Pi-first）
-
-```bash
-mnemon agency setup --runtime pi --project-root .
-```
-
-每个项目设置一次，之后照常使用 Pi。Agency 支持 macOS 和 Linux，并与
-Memory 保持独立：`mnemon setup --target pi --yes` 启用 Memory，以上命令启用
-Agency。当前成熟度与兼容边界、工作方式及可选 peer 配置见
-[Agency 指南](AGENCY.md)。
 
 ### [Claude Code](https://github.com/anthropics/claude-code)
 
@@ -482,10 +458,13 @@ mnemon embed --status
 ## 开发
 
 ```bash
-make build          # 构建单一 mnemon 可执行文件
-make install        # 构建 + 安装到 $GOBIN
-make test           # 运行确定性 CI 测试
-make test-integration  # 按需运行 CLI E2E 与 Agency 边界测试
+make build          # 构建经典 mnemon 可执行文件
+make build-index    # 构建独立 mnemon-index 索引数据库二进制
+make build-horizon  # 构建独立 mnemon-horizon 结构化记忆数据库二进制
+make build-all      # 构建全部三个独立二进制
+make install        # 构建并安装到 $GOBIN
+make test           # 运行全引擎确定性 CI 测试
+make test-integration  # 按需运行 CLI E2E 与竞态测试
 mnemon setup        # 交互式设置（检测环境 + 部署钩子/技能/引导）
 mnemon setup --eject  # 移除所有集成
 make help           # 显示所有目标
@@ -495,15 +474,25 @@ make help           # 显示所有目标
 
 **可选**：[Ollama](https://ollama.ai) 或 OpenAI 兼容的嵌入服务器
 
+## 独立专用数据库引擎（`mnemon-index` 与 `mnemon-horizon`）
+
+除主 `mnemon` CLI（`mnemon.db`，通过 `@mnemon-dev/mnemon`、`mnemon_<version>_<os>_<arch>` 及 `mnemon-dev/tap/mnemon` 分发）外，仓库还提供两个代码完全隔离的独立 SQLite 数据库模型：
+
+- **[`mnemon-index`](../index-README.md)（`index.db`）**：独立本地会话与文档索引数据库（`mnemon-index_<version>_<os>_<arch>`，`brew install --cask mnemon-dev/tap/mnemon-index`）。基于公共包 `pkg/sessioninput` 与 `pkg/index` 解析 88+ 种宿主会话（精准提取用户发言与助手最终回复、维护派生血缘与信封剥离）及本地 Markdown 文档，提供 FTS5 + Trigram 混合全文检索、字节级原文解析（`resolve`）与只读 SQL 守卫（`query`）。
+- **[`mnemon-horizon`](../horizon-README.md)（`horizon.db`）**：独立证据见证型结构化记忆图谱数据库（`mnemon-horizon_<version>_<os>_<arch>`，`brew install --cask mnemon-dev/tap/mnemon-horizon`）。围绕版本化 `Source` 维护 `Event`、`Fact`、`Directive`、`Thread` 与 `View` 图谱及确定性持久身份，支持免守护进程本地执行（`--local`）与 `/v1/*` HTTP 服务（含内置 `Consolidate` 与证据校验写事务 `/v1/maintain`）。
+
 ## 文档
 
-- [Agency Preview 指南](AGENCY.md) — 成熟度边界、Pi 设置、View → Intent → Receipt 与可选 peer 协作
-- [Go 工程规范](../development/go-engineering-standard.md) — 可维护性、并发、持久化、测试与质量 ratchet
-- [设计与架构](DESIGN.md) — 当前 engine architecture、核心概念、算法、集成设计
-- [Memory 用法与参考](USAGE.md) — 根级 Memory 命令、导入、回执与嵌入向量支持
+- [设计与架构](DESIGN.md) — 经典 Memory 引擎架构、核心概念、四图算法与集成设计
+- [Memory 用法与参考](USAGE.md) — 根级 Memory 命令、`triage`、导入、回执与嵌入向量支持
 - [记忆导入指南](IMPORT.md) — 导入历史聊天的 schema 与 LLM 提取提示词
 - [架构图](../diagrams/) — 系统架构、记忆/召回流程、四图模型、生命周期管理
-- [Memory Agent（实验性）](../../experimental/memory-agent/README.zh-CN.md) — Mnemon 以记忆 Agent 形态运行在 DSH 上的研究预览，由 System 1 决策模型 Jev 做判断；含论文、代码与运行记录
+- [Mnemon Index 快速上手](../index-README.md) — 独立 `mnemon-index`（`index.db`）索引命令与只读 SQL 守卫
+- [Mnemon Horizon 快速上手](../horizon-README.md) — 独立 `mnemon-horizon`（`horizon.db`）Serverless CLI 与 `/v1/*` 服务
+- [Horizon v1 ABI 规范](../horizon-v1-abi.md) — `/v1/*` 完整接口契约、鉴权模式、CLI 命令树与存储布局
+- [会话与文档采集说明](../horizon-session-import.md) — 88+ 种宿主会话覆盖范围、轮次边界与标准记录映射
+- [Horizon 存储升级与回滚](../HORIZON_UPGRADING.md) — 单文件 `horizon.db` 布局校验、迁移与运行模式切换
+- [Go 工程规范](../development/go-engineering-standard.md) — 可维护性、并发、持久化、测试与质量门禁
 
 ## 参考文献
 

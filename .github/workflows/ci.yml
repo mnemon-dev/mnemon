@@ -71,11 +71,14 @@ jobs:
         with:
           node-version: 22.19.0
 
-      - name: Build Windows Memory product
-        run: go build -o mnemon.exe .
+      - name: Build Windows executables
+        run: |
+          go build -o mnemon.exe .
+          go build -o mnemon-index.exe ./cmd/mnemon-index
+          go build -o mnemon-horizon.exe ./cmd/mnemon-horizon
 
-      - name: Test Windows command and Memory storage boundaries
-        run: go test ./cmd ./cmd/agency ./cmd/memory ./internal/memory/store -count=1
+      - name: Test Windows command and storage boundaries
+        run: go test ./cmd ./cmd/memory ./cmd/mnemon-index ./cmd/horizon ./internal/memory/store ./pkg/index -count=1
 
       - name: Test Windows PowerShell hook assets
         run: go test ./internal/memory/setup/assets -run '^TestZCodePrimeHookPowerShell' -count=1

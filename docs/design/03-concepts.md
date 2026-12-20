@@ -95,62 +95,50 @@ oplog (
 
 ## 3.4 System Architecture
 
-Mnemon ships one executable that composes two deliberately separate product
-paths. Memory remains available through root commands; Agency is available only
-under `mnemon agency ...`. Sharing the executable does not merge their state or
-authority.
+The Mnemon repository ships three strictly decoupled, pure-Go SQLite database binaries with zero cross-package imports (enforced by `internal/horizon/arch_isolation_test.go`):
 
 ```
-                         mnemon
-                            |
-              +-------------+-------------+
-              |                           |
-       root Memory commands        mnemon agency ...
-              |                           |
-  model / graph / search / store    View / Intent / admission
-  embed / import / setup assets     Artifact / peer / attachment
-              |                           |
-       named Memory stores          project .mnemon/agency
+                 github.com/mnemon-dev/mnemon
+                              |
+       +----------------------+----------------------+
+       |                      |                      |
+     mnemon             mnemon-index          mnemon-horizon
+       |                      |                      |
+ root Memory CLI      pkg/sessioninput        Serverless CLI
+ MAGMA 4-graph        pkg/index (FTS5,        & HTTP /v1/* ABI
+ + Web workspace      trigram, sqlguard)      witnessed graph
+       |                      |                      |
+   mnemon.db               index.db             horizon.db
 ```
 
-The Memory path owns knowledge storage and retrieval. The Agency path owns
-durable responsibility and admitted effects for an existing Agent Runtime. Its
-normative object and package boundaries are documented in the
-[mnemond protocol](../mnemond/protocol.md).
+- **`mnemon`**: Active LLM-supervised Memory CLI (`remember`, `recall`, `search`, `triage`, `setup`, `web`) backed by named `mnemon.db` stores.
+- **`mnemon-index`**: Standalone multi-agent session (88+ formats) and Markdown/document index database (`index.db`) with FTS5/trigram search, byte-accurate source resolution, and read-only SQL guard.
+- **`mnemon-horizon`**: Standalone evidence-witnessed structured memory graph database (`horizon.db`) organizing `Source`, `Chunk`, `Event`, `Fact`, `Directive`, `Thread`, and `View` projections.
 
 **Project code structure:**
 
 ```
 mnemon/
-├── main.go                    # Process entry point
+├── main.go                    # Classic mnemon CLI entry point
 ├── cmd/
-│   ├── root.go                # Compose the single product command
-│   ├── memory/                # Root Memory commands and Memory flags
-│   └── agency/                # `mnemon agency` user commands
+│   ├── root.go                # Root mnemon command composition
+│   ├── memory/                # Native Memory commands and flags
+│   ├── mnemon-index/          # Standalone mnemon-index entry point
+│   ├── mnemon-horizon/        # Standalone mnemon-horizon entry point
+│   └── horizon/               # Horizon serverless & HTTP CLI commands
+├── pkg/
+│   ├── sessioninput/          # Public 88+ coding-agent session parsers
+│   └── index/                 # Public SQLite FTS5/trigram index & sqlguard
 ├── internal/
-│   ├── model/                 # Memory Insight and Edge values
-│   ├── graph/                 # Four-graph edge construction and traversal
-│   ├── search/                # Recall, intent detection, and deduplication
-│   ├── embed/                 # Optional Ollama embeddings
-│   ├── importdraft/           # Memory draft validation and import
-│   ├── store/                 # Memory SQLite persistence
-│   ├── setup/                 # Memory runtime integration and embedded assets
-│   ├── agency/                # Immutable Agency protocol values and projections
-│   ├── authority/             # View sealing, Intent admission, durable fact writer
-│   ├── artifact/              # Content-addressed immutable evidence
-│   ├── peerlink/              # Replaceable authenticated peer transport
-│   ├── daemon/                # Local authority process composition and lifecycle
-│   ├── agencyclient/          # Runtime-facing terminal and replay journal
-│   └── attach/                # Agency Hook, guide, and tool projection
-├── test/mnemond/              # Agency boundary and scenario suites
-├── testdata/mnemond/          # Data-only Agency fixtures
+│   ├── memory/                # Native Memory (model, graph, search, embed, store, setup, web)
+│   ├── horizon/               # Horizon engine (store, view, consolidate, retrieve, workspace, api)
+│   └── localrpc/              # Bounded local NDJSON transport
 └── scripts/e2e_test.sh        # Memory CLI end-to-end suite
 ```
 
 ## 3.5 Memory Data Directory Layout
 
-The following user-wide layout belongs only to Memory. Agency keeps its
-independent project-local state under `<project>/.mnemon/agency/`.
+The following user-wide layout belongs to classic `mnemon` Memory (`mnemon-index` and `mnemon-horizon` use their own isolated `--db` / `--data-root` directories):
 
 ```
 ~/.mnemon/

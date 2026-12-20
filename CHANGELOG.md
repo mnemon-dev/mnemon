@@ -9,10 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Optional v0.3.4 Memory Agent/AML backend: original records, source-linked
-  consolidation, evidence retrieval, and operational metrics, logs and traces.
-  Existing Memory commands and databases retain the public CLI behavior.
-  The separate hosted frontend and UI/UX are not part of this source snapshot.
+- Standalone `mnemon-index` database binary (`mnemon-index_<version>_<os>_<arch>`, Homebrew cask `mnemon-dev/tap/mnemon-index`) and public `pkg/sessioninput` & `pkg/index` Go packages:
+  - Pure-Go (`CGO_ENABLED=0`) SQLite FTS5 + trigram full-text index (`index.db`) across 88+ coding-agent session formats and local Markdown/document directories, extracting user turns and assistant final replies while stripping host-injected context envelopes and preserving rollout lineage.
+  - Byte-accurate source resolution (`resolve`), incremental/watch directory sync (`sync`), SHA-based file move tracking, and `sqlguard`-enforced read-only SQL querying (`query`).
+- Standalone `mnemon-horizon` database binary (`mnemon-horizon_<version>_<os>_<arch>`, Homebrew cask `mnemon-dev/tap/mnemon-horizon`):
+  - Unified SQLite (`horizon.db`) evidence-witnessed structured memory graph organizing versioned `Source` records into `Event`, `Fact`, `Directive`, `Thread`, and `View` projections with deterministic timeline identities.
+  - Serverless local CLI (`--local`) with pre-flight operation journaling and `/v1/*` HTTP service mode (`full` and `lite`), including built-in consolidation (`E`), citation resolution, versioned `View` subscriptions/delivery ACKs, and witness-verified declarative `/v1/maintain` transactions.
+  - Strict compile-time package isolation across `mnemon`, `mnemon-index`, and `mnemon-horizon` (`TestArchIsolation`), leaving the main `@mnemon-dev/mnemon` CLI and `mnemon.db` behavior unchanged.
 - `mnemon setup --target alma` installs a skill, a `mem` shim, and one
   `app.ready` hook into `~/.config/alma/`. Alma does not inject hook stdout into
   the model context, so the integration does not use the lifecycle-hook shape:
@@ -49,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   directory and the legacy `~/.mavis/` directory migrated by current releases.
 - `mnemon setup --eject --target minimax-code` removes only the Mnemon skill
   while preserving other MiniMax Code skills.
+
+### Removed
+
+- Retired the experimental `mnemon agency` / `mnemond` preview commands and temporary `mnemon memory-agent` / `aml-*` / `records` / `serve` subcommands in favor of the standalone `mnemon-index` and `mnemon-horizon` database binaries.
 
 ### Tests
 
