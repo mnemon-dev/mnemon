@@ -119,7 +119,8 @@ func (s *Service) query(req Request, vector []float64, intent *search.Intent) (a
 		return results, nil
 	}
 	entities := graph.ExtractEntitiesIndexed(req.Query, store.KnownEntities(all))
-	response, err := search.IntentAwareRecallFrom(s.db, all, req.Query, vector, entities, req.Limit, intent)
+	response, err := search.IntentAwareRecallFiltered(s.db, all, req.Query, vector, entities, req.Limit, intent,
+		search.Filter{Category: req.Category, Source: req.Source})
 	if err == nil {
 		for _, result := range response.Results {
 			_ = s.db.IncrementAccessCount(result.Insight.ID)

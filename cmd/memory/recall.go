@@ -201,7 +201,8 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 		}
 		queryEntities := graph.ExtractEntitiesIndexed(keyword, store.KnownEntities(all))
 
-		resp, err := search.IntentAwareRecallFrom(db, all, keyword, queryVec, queryEntities, recLimit, intentOverride)
+		resp, err := search.IntentAwareRecallFiltered(db, all, keyword, queryVec, queryEntities, recLimit, intentOverride,
+			search.Filter{Category: recCategory, Source: recSource})
 		if err != nil {
 			return fmt.Errorf("recall: %w", err)
 		}

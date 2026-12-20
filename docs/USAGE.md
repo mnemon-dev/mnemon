@@ -222,6 +222,9 @@ authorizes replacement. Capacity-based auto-pruning still applies separately.
 | `--excerpt-chars` | `240` | Maximum Unicode characters per `--brief` excerpt |
 | `--verbose` | `false` | Output full recall response (signals, meta, timestamps) |
 
+`--cat` and `--source` match the stored value exactly, case included. With both,
+a memory must match both. This holds for smart and `--basic` recall.
+
 The default compact output is optimized for LLM/agent consumption. It includes
 `id`, `content`, `category`, `importance`, `intent`, `matched_via`, `confidence`,
 and `score`. Use `--verbose` to restore the full payload with signals, traversal
