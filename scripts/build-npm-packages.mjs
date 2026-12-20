@@ -102,11 +102,11 @@ export function normalizeVersion(version) {
 async function copyNotices(repositoryRoot, directory) {
   await copyFile(path.join(repositoryRoot, "LICENSE"), path.join(directory, "LICENSE"));
   await copyFile(
-    path.join(repositoryRoot, "internal", "records", "LICENSE.v8"),
+    path.join(repositoryRoot, "internal", "horizon", "store", "LICENSE.v8"),
     path.join(directory, "LICENSE.v8"),
   );
   await copyFile(
-    path.join(repositoryRoot, "internal", "memoryagent", "LICENSE.memory-agent"),
+    path.join(repositoryRoot, "internal", "horizon", "LICENSE.memory-agent"),
     path.join(directory, "LICENSE.memory-agent"),
   );
 }

@@ -1,4 +1,4 @@
-# Mnemon build and verification entry points.
+# Mnemon build and verification entry points (v2.0 converged 3-binary OSS layout).
 
 VERSION ?= dev
 GOBIN   := $(shell go env GOBIN)
@@ -8,105 +8,63 @@ endif
 
 BIN_DIR        := bin
 MNEMON         := $(BIN_DIR)/mnemon
+MNEMON_HORIZON := $(BIN_DIR)/mnemon-horizon
+MNEMON_INDEX   := $(BIN_DIR)/mnemon-index
 MNEMON_LDFLAGS := -s -w -X github.com/mnemon-dev/mnemon/cmd.version=$(VERSION)
 
-# Regular CI deliberately excludes real daemon readiness, process, TCP, Docker,
-# JavaScript runtime, and paid-provider tests. Those belong to the explicit
-# integration and live tiers below.
 DETERMINISTIC_PKGS := \
 	. \
 	./cmd \
+	./cmd/horizon \
+	./cmd/mnemon-horizon \
+	./cmd/mnemon-index \
 	./cmd/memory \
-	./internal/records \
-	./internal/retrieval \
+	./pkg/sessioninput \
+	./pkg/index \
+	./internal/horizon/... \
 	./internal/localrpc \
-	./internal/memoryagent \
-	./internal/aml \
-	./internal/memory/service \
-	./internal/memory/embed \
-	./internal/memory/graph \
-	./internal/memory/importdraft \
-	./internal/memory/internal/topk \
-	./internal/memory/model \
-	./internal/memory/search \
-	./internal/memory/setup \
-	./internal/memory/setup/assets \
-	./internal/memory/store \
-	./internal/memory/web \
-	./web \
-	./test/deploy/...
+	./internal/memory/... \
+	./web
 
-TESTDATA_PKGS := \
-	./testdata/mnemond/domainops/cmd/domain-load \
-	./testdata/mnemond/domainops/cmd/domain-world \
-	./testdata/mnemond/domainops/cmd/domainctl \
-	./testdata/mnemond/domainops/world
-
-.PHONY: deps build build-linux-amd64 install uninstall test test-integration test-live
-.PHONY: docker-build docker-run compose-up compose-down compose-dev release-snapshot clean help
+.PHONY: deps build build-horizon build-index build-all install uninstall test clean help
 
 .DEFAULT_GOAL := help
 
 deps: ## Download Go dependencies
 	go mod download
 
-build: ## Build the mnemon product binary
+build: ## Build the classic mnemon memory binary
 	@mkdir -p $(BIN_DIR)
 	go build -ldflags "$(MNEMON_LDFLAGS)" -o $(MNEMON) .
 
-build-linux-amd64: ## Cross-compile a static linux/amd64 binary (AML deployment kit)
+build-horizon: ## Build the standalone mnemon-horizon memory kernel binary
 	@mkdir -p $(BIN_DIR)
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w -X github.com/mnemon-dev/mnemon/cmd.version=$(VERSION)" -o bin/mnemon-linux-amd64 .
+	go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(MNEMON_HORIZON) ./cmd/mnemon-horizon
 
-install: build ## Install mnemon to GOBIN
+build-index: ## Build the standalone mnemon-index session index & sqlguard binary
+	@mkdir -p $(BIN_DIR)
+	go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(MNEMON_INDEX) ./cmd/mnemon-index
+
+build-all: build build-horizon build-index ## Build all 3 OSS binaries
+
+install: build-all ## Install mnemon, mnemon-horizon, and mnemon-index to GOBIN
 	@mkdir -p $(GOBIN)
 	cp $(MNEMON) $(GOBIN)/mnemon
-	@echo "Installed: $(GOBIN)/mnemon"
+	cp $(MNEMON_HORIZON) $(GOBIN)/mnemon-horizon
+	cp $(MNEMON_INDEX) $(GOBIN)/mnemon-index
+	@echo "Installed: mnemon, mnemon-horizon, mnemon-index -> $(GOBIN)"
 
-uninstall: ## Remove mnemon from GOBIN
-	rm -f $(GOBIN)/mnemon
-	@echo "Removed: $(GOBIN)/mnemon"
-	@echo "Run 'mnemon setup --eject' first to remove Memory integrations."
+uninstall: ## Remove installed binaries from GOBIN
+	rm -f $(GOBIN)/mnemon $(GOBIN)/mnemon-horizon $(GOBIN)/mnemon-index
+	@echo "Removed binaries from $(GOBIN)"
 
 test: ## Run the deterministic CI suite
 	go vet ./...
 	go test $(DETERMINISTIC_PKGS) -count=1
 
-test-integration: ## Run opt-in E2E, process, network, race, runtime, and Docker tests
-	bash scripts/e2e_test.sh
-	go test -p 1 ./... $(TESTDATA_PKGS) -count=1
-	go test -race -p 1 ./internal/... ./cmd/agency $(TESTDATA_PKGS) -count=1
-	test/mnemond/scenarios/run_cases.sh
-	test/mnemond/runtime/pi/run_delegate_oracle.sh
-	test/mnemond/domainops/run_world.sh
-
-test-live: ## Run the paid Pi/DeepSeek smoke and federated operations case
-	@test -n "$${DEEPSEEK_API_KEY:-}" || { echo "error: DEEPSEEK_API_KEY is required" >&2; exit 2; }
-	LIVE_PI=1 test/mnemond/scenarios/run_live_pi.sh
-	LIVE_DOMAIN_OPS=1 test/mnemond/domainops/run_live.sh
-
-docker-build: ## Build the runtime Docker image
-	docker build --target runtime --build-arg VERSION=$(VERSION) -t mnemon-dev/mnemon:$(VERSION) .
-
-docker-run: ## Run mnemon status in Docker with local .env
-	docker run --rm --env-file .env -v mnemon-data:/mnemon mnemon-dev/mnemon:$(VERSION) status
-
-compose-up: ## Start the Mnemon container
-	docker compose up -d mnemon
-
-compose-down: ## Stop Docker Compose services
-	docker compose down
-
-compose-dev: ## Open a development shell in Docker Compose
-	docker compose --profile dev run --rm mnemon-dev
-
-release-snapshot: ## Build local GoReleaser snapshot artifacts
-	goreleaser release --snapshot --clean
-
 clean: ## Remove build artifacts and test data
 	rm -f mnemon
-	rm -f $(BIN_DIR)/mnemon
-	rm -f $(BIN_DIR)/mnemon-linux-amd64
+	rm -f $(BIN_DIR)/mnemon $(BIN_DIR)/mnemon-horizon $(BIN_DIR)/mnemon-index
 	rm -rf .testdata
 
 help: ## Show this help

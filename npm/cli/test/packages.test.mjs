@@ -47,8 +47,8 @@ test("GoReleaser binaries become pinned npm platform aliases", async (t) => {
 
   assert.equal(manifest.packages.length, 7);
   assert.equal(manifest.packages.at(-1).kind, "cli");
-  const notice = await readFile(new URL("../../../internal/records/LICENSE.v8", import.meta.url), "utf8");
-  const memoryNotice = await readFile(new URL("../../../internal/memoryagent/LICENSE.memory-agent", import.meta.url), "utf8");
+  const notice = await readFile(new URL("../../../internal/horizon/store/LICENSE.v8", import.meta.url), "utf8");
+  const memoryNotice = await readFile(new URL("../../../internal/horizon/LICENSE.memory-agent", import.meta.url), "utf8");
   assert.match(notice, /Copyright \(C\) 1993 by Sun Microsystems/);
   assert.match(notice, /Copyright 2014, the V8 project authors/);
   for (const artifact of manifest.packages) {
