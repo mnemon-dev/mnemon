@@ -19,11 +19,11 @@ type SyncDocumentDelete struct {
 // SyncSourceRequest atomically applies document upserts and versioned deletes
 // against a single Source in one CAS revision commit (0 model calls).
 type SyncSourceRequest struct {
-	SourceID         string                                                  `json:"sourceId"`
-	Upserts          []PutSourceDocumentRequest                              `json:"upserts,omitempty"`
-	Deletes          []SyncDocumentDelete                                    `json:"deletes,omitempty"`
-	AutoCreateSource *SourceSpec                                             `json:"-"`
-	Receipt          *WriteReceiptSpec                                       `json:"-"`
+	SourceID         string                                                   `json:"sourceId"`
+	Upserts          []PutSourceDocumentRequest                               `json:"upserts,omitempty"`
+	Deletes          []SyncDocumentDelete                                     `json:"deletes,omitempty"`
+	AutoCreateSource *SourceSpec                                              `json:"-"`
+	Receipt          *WriteReceiptSpec                                        `json:"-"`
 	BuildResponse    func(res SyncSourceResult, rev, receiptID string) string `json:"-"`
 }
 
@@ -153,39 +153,22 @@ func (s *Store) syncSourceDocuments(ctx context.Context, overlay *Overlay, req S
 	}
 	allDeletes := []string{}
 
+	var pendingDocuments []string
+	var pendingChunks []string
 	for _, u := range normalizedUpserts {
-		old, _, err := s.SourceDocumentAt(ctx, revisionHash, req.SourceID, u.ID)
-		if err != nil && !errors.Is(err, ErrSourceNotFound) {
+		plan, err := s.planSourceDocument(ctx, source, revisionHash, u)
+		if err != nil {
 			return SyncSourceResult{}, err
 		}
-		existsActive := err == nil && old.Data["deleted"] != true
-		if existsActive {
-			oldDoc := documentOf(old)
-			if sameSourceDocument(oldDoc, u) {
-				out.Upserted = append(out.Upserted, oldDoc)
-				continue
+		if len(plan.pending) > 0 {
+			pendingDocuments = append(pendingDocuments, plan.pending...)
+			for _, ref := range plan.doc.Records {
+				pendingChunks = append(pendingChunks, ref.ID)
 			}
-			if u.ForceReplace {
-				if u.IfVersion != "" && u.IfVersion != oldDoc.Version {
-					return SyncSourceResult{}, ErrSourceConflict
-				}
-			} else if source.Spec.Writes != "replace" || u.IfVersion != oldDoc.Version {
-				return SyncSourceResult{}, ErrSourceConflict
-			}
-		} else if u.IfVersion != "" {
-			return SyncSourceResult{}, ErrSourceConflict
 		}
-
-		value, upserts := sourceDocumentRecords(u, old.Version+1)
-		if old.CreatedAt != "" {
-			value.CreatedAt = old.CreatedAt
-		}
-		upserts[0] = encodeRecord(value, "")
-		for _, ref := range documentOf(old).Records {
-			allDeletes = append(allDeletes, ref.ID)
-		}
-		allUpserts = append(allUpserts, upserts...)
-		out.Upserted = append(out.Upserted, documentOf(value))
+		allUpserts = append(allUpserts, plan.upserts...)
+		allDeletes = append(allDeletes, plan.remove...)
+		out.Upserted = append(out.Upserted, plan.doc)
 	}
 
 	for _, d := range req.Deletes {
@@ -224,6 +207,12 @@ func (s *Store) syncSourceDocuments(ctx context.Context, overlay *Overlay, req S
 				return SyncSourceResult{}, tErr
 			}
 			completed = organizer.SourceProcessed
+			// Split layouts keep the organizer in a separate database.
+			for _, id := range pendingChunks {
+				if progress, ok := completed[id]; ok && !progress.Failed {
+					return SyncSourceResult{}, ErrSourceConflict
+				}
+			}
 		}
 		resolved, rErr := s.ResolveEffectiveScope(ctx, revisionHash, Scope{SourceIDs: []string{req.SourceID}})
 		if rErr != nil {
@@ -260,6 +249,7 @@ func (s *Store) syncSourceDocuments(ctx context.Context, overlay *Overlay, req S
 			ExpectedRevision: &revisionHash,
 			Upsert:           allUpserts,
 			Delete:           allDeletes,
+			pendingDocuments: pendingDocuments,
 			OnTxCommit:       onCommit,
 		}); err != nil {
 			return SyncSourceResult{}, err

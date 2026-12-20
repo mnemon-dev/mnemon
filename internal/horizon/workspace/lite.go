@@ -502,21 +502,27 @@ func (s *Server) serveLiteAdd(w http.ResponseWriter, r *http.Request) {
 				(rawSpec.Locator == "" || st.current.Locator == putReq.Locator) &&
 				(rawSpec.EventAt == "" || st.current.EventAt == putReq.EventAt) &&
 				(len(rawSpec.Supersedes) == 0 || slices.Equal(st.current.Supersedes, putReq.Supersedes))
-			if st.current.Content == putReq.Content && sameMeta {
-				if st.mutatedInBatch {
-					if effIfVer != "" {
-						user.UnlockWrites()
-						sourceError(w, "put", hzstore.ErrSourceConflict)
-						return
-					}
-				} else if effIfVer != "" && effIfVer != st.current.Version {
+			fill, err := st.current.NeedsPosition(putReq.Position)
+			if err != nil {
+				user.UnlockWrites()
+				sourceError(w, "put", err)
+				return
+			}
+			same := st.current.Content == putReq.Content && sameMeta
+			if same && !fill {
+				if effIfVer != "" && (st.mutatedInBatch || effIfVer != st.current.Version) {
 					user.UnlockWrites()
 					sourceError(w, "put", hzstore.ErrSourceConflict)
 					return
 				}
 				continue
 			}
-			if req.WriteMode != "replace" {
+			if same {
+				// A sparse retry can supply only missing position metadata.
+				// Retain every other field from the authoritative document.
+				putReq.Title, putReq.Locator = st.current.Title, st.current.Locator
+				putReq.EventAt, putReq.Supersedes = st.current.EventAt, st.current.Supersedes
+			} else if req.WriteMode != "replace" {
 				user.UnlockWrites()
 				resp := map[string]any{
 					"code":     "replace_required",
@@ -545,6 +551,7 @@ func (s *Server) serveLiteAdd(w http.ResponseWriter, r *http.Request) {
 				st.firstIfVersion = effIfVer
 			}
 			st.current = hzstore.SourceDocument{
+				Position:   putReq.Position,
 				SourceID:   sourceID,
 				ID:         putReq.ID,
 				Role:       putReq.Role,
@@ -559,7 +566,7 @@ func (s *Server) serveLiteAdd(w http.ResponseWriter, r *http.Request) {
 				mutatedOrder = append(mutatedOrder, putReq.ID)
 			}
 			st.writeCount++
-			anyReplaced = true
+			anyReplaced = anyReplaced || !same
 			allUnchanged = false
 			putReq.IfVersion = st.firstIfVersion
 			putReq.ForceReplace = true
@@ -577,6 +584,7 @@ func (s *Server) serveLiteAdd(w http.ResponseWriter, r *http.Request) {
 		st.firstIfVersion = ""
 		st.writeCount = 1
 		st.current = hzstore.SourceDocument{
+			Position:   putReq.Position,
 			SourceID:   sourceID,
 			ID:         putReq.ID,
 			Role:       putReq.Role,
@@ -621,7 +629,7 @@ func (s *Server) serveLiteAdd(w http.ResponseWriter, r *http.Request) {
 		replaced := anyReplaced
 		for _, d := range upserted {
 			upsertedByID[d.ID] = d
-			if d.Generation > 1 {
+			if d.Generation > 1 && d.Generation != simByID[d.ID].preExistingDoc.Generation {
 				replaced = true
 			}
 		}

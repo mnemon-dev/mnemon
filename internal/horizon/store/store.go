@@ -35,9 +35,10 @@ type Upsert struct {
 }
 
 type PutRequest struct {
-	ExpectedRevision *string                                              `json:"expectedRevision"`
-	Upsert           []Upsert                                             `json:"upsert"`
-	Delete           []string                                             `json:"delete"`
+	pendingDocuments []string
+	ExpectedRevision *string                                                 `json:"expectedRevision"`
+	Upsert           []Upsert                                                `json:"upsert"`
+	Delete           []string                                                `json:"delete"`
 	OnTxCommit       func(ctx context.Context, tx *sql.Tx, rev string) error `json:"-"`
 }
 
@@ -485,6 +486,9 @@ func (s *Store) putInTx(ctx context.Context, tx *sql.Tx, req PutRequest) (string
 	}
 	if req.ExpectedRevision != nil && *req.ExpectedRevision != hash {
 		return "", ErrConflict
+	}
+	if err := checkPendingDocuments(ctx, tx, req.pendingDocuments); err != nil {
+		return "", err
 	}
 	var seq int64
 	if err := tx.QueryRowContext(ctx, "SELECT value FROM meta WHERE key='seq'").Scan(&seq); err != nil {

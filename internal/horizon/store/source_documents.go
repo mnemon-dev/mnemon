@@ -1,7 +1,5 @@
 package store
 
-import "github.com/mnemon-dev/mnemon/internal/horizon/safety"
-
 import (
 	"context"
 	"crypto/sha256"
@@ -9,27 +7,31 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mnemon-dev/mnemon/internal/horizon/safety"
 )
 
 type SourceDocument struct {
-	SourceID        string      `json:"sourceId"`
-	ID              string      `json:"id"`
-	Role            string      `json:"role,omitempty"`
-	Title           string      `json:"title"`
-	Content         string      `json:"content"`
-	Locator         string      `json:"locator,omitempty"`
-	EventAt         string      `json:"eventAt,omitempty"`
-	Supersedes      []string    `json:"supersedes,omitempty"`
-	SyntheticOrigin string      `json:"syntheticOrigin,omitempty"`
-	Version         string      `json:"version"`
-	Generation      int         `json:"generation"`
-	UpdatedAt       string      `json:"updatedAt"`
-	Records         []Reference `json:"records"`
-	RecordCount     int         `json:"recordCount"`
+	Position        *SessionPosition `json:"position,omitempty"`
+	SourceID        string           `json:"sourceId"`
+	ID              string           `json:"id"`
+	Role            string           `json:"role,omitempty"`
+	Title           string           `json:"title"`
+	Content         string           `json:"content"`
+	Locator         string           `json:"locator,omitempty"`
+	EventAt         string           `json:"eventAt,omitempty"`
+	Supersedes      []string         `json:"supersedes,omitempty"`
+	SyntheticOrigin string           `json:"syntheticOrigin,omitempty"`
+	Version         string           `json:"version"`
+	Generation      int              `json:"generation"`
+	UpdatedAt       string           `json:"updatedAt"`
+	Records         []Reference      `json:"records"`
+	RecordCount     int              `json:"recordCount"`
 }
 
 // SessionPosition is supplied by the source. It carries no free-form
@@ -65,7 +67,17 @@ type SourceDocumentList struct {
 
 func documentOf(value recordValue) SourceDocument {
 	dataString := func(key string) string { s, _ := value.Data[key].(string); return s }
-	out := SourceDocument{SourceID: dataString("sourceId"), ID: dataString("sourceDocumentId"), Role: dataString("role"), Title: value.Title,
+	// JSON decoding turns a position into a map. Restore the original field
+	// order before hashing so a receipt version survives a reload.
+	position, _ := value.Data["position"].(*SessionPosition)
+	if p := value.Data["position"]; p != nil && position == nil {
+		raw, _ := json.Marshal(p)
+		if json.Unmarshal(raw, &position) == nil {
+			value.Data = maps.Clone(value.Data)
+			value.Data["position"] = position
+		}
+	}
+	out := SourceDocument{Position: position, SourceID: dataString("sourceId"), ID: dataString("sourceDocumentId"), Role: dataString("role"), Title: value.Title,
 		Content: value.Content, Locator: dataString("source"), EventAt: dataString("eventAt"), SyntheticOrigin: dataString("syntheticOrigin"), Generation: value.Version,
 		Version: reference(value.ID, recordJSON(value)).Hash, UpdatedAt: value.UpdatedAt, Records: []Reference{}}
 	if rawVal, ok := value.Data["supersedes"]; ok && rawVal != nil {
@@ -309,54 +321,29 @@ func (s *Store) putSourceDocument(ctx context.Context, req PutSourceDocumentRequ
 	if err != nil {
 		return SourceDocument{}, err
 	}
-	old, _, err := s.SourceDocumentAt(ctx, revision, req.SourceID, req.ID)
-	if err != nil && !errors.Is(err, ErrSourceNotFound) {
+	plan, err := s.planSourceDocument(ctx, source, revision, req)
+	if err != nil {
 		return SourceDocument{}, err
 	}
-	exists := err == nil && old.Data["deleted"] != true
-	if exists {
-		if sameSourceDocument(documentOf(old), req) {
-			docOut := documentOf(old)
-			if req.Receipt != nil && strings.TrimSpace(req.Receipt.OpID) != "" {
-				spec := *req.Receipt
-				spec.SourceID = req.SourceID
-				if req.BuildResponse != nil {
-					spec.BuildResponse = func(rev, rid string) string {
-						return req.BuildResponse(docOut, rev, rid)
-					}
+	docOut := plan.doc
+	if len(plan.upserts) == 0 {
+		if req.Receipt != nil && strings.TrimSpace(req.Receipt.OpID) != "" {
+			spec := *req.Receipt
+			spec.SourceID = req.SourceID
+			if req.BuildResponse != nil {
+				spec.BuildResponse = func(rev, rid string) string {
+					return req.BuildResponse(docOut, rev, rid)
 				}
-				rec, replayed, cErr := s.CommitUnchangedWriteReceipt(ctx, spec, revision)
-				if cErr != nil {
-					return SourceDocument{}, cErr
-				}
-				req.Receipt.Committed = rec
-				req.Receipt.Replayed = replayed
 			}
-			return docOut, nil
-		}
-		if req.ForceReplace {
-			if req.IfVersion != "" && req.IfVersion != documentOf(old).Version {
-				return SourceDocument{}, ErrSourceConflict
+			rec, replayed, cErr := s.CommitUnchangedWriteReceipt(ctx, spec, revision)
+			if cErr != nil {
+				return SourceDocument{}, cErr
 			}
-		} else if source.Spec.Writes != "replace" || req.IfVersion != documentOf(old).Version {
-			return SourceDocument{}, ErrSourceConflict
+			req.Receipt.Committed = rec
+			req.Receipt.Replayed = replayed
 		}
-	} else if req.IfVersion != "" {
-		return SourceDocument{}, ErrSourceConflict
+		return docOut, nil
 	}
-	if req.SyntheticOrigin == "" && source.Spec.SyntheticOrigin != "" {
-		req.SyntheticOrigin = source.Spec.SyntheticOrigin
-	}
-	value, upserts := sourceDocumentRecords(req, old.Version+1)
-	if old.CreatedAt != "" {
-		value.CreatedAt = old.CreatedAt
-	}
-	upserts[0] = encodeRecord(value, "")
-	remove := []string{}
-	for _, ref := range documentOf(old).Records {
-		remove = append(remove, ref.ID)
-	}
-	docOut := documentOf(value)
 	var onCommit func(context.Context, *sql.Tx, string) error
 	if req.Receipt != nil && strings.TrimSpace(req.Receipt.OpID) != "" {
 		onCommit = func(txCtx context.Context, tx *sql.Tx, newRev string) error {
@@ -379,11 +366,85 @@ func (s *Store) putSourceDocument(ctx context.Context, req PutSourceDocumentRequ
 			return nil
 		}
 	}
-	_, err = s.Put(ctx, PutRequest{ExpectedRevision: &revision, Upsert: upserts, Delete: remove, OnTxCommit: onCommit})
+	_, err = s.Put(ctx, PutRequest{
+		ExpectedRevision: &revision,
+		Upsert:           plan.upserts,
+		Delete:           plan.remove,
+		pendingDocuments: plan.pending,
+		OnTxCommit:       onCommit,
+	})
 	if err != nil {
 		return SourceDocument{}, err
 	}
 	return docOut, nil
+}
+
+// NeedsPosition distinguishes an omitted position from a conflicting one.
+// Supplying a position can fill a gap, but cannot move an existing message.
+func (d SourceDocument) NeedsPosition(p *SessionPosition) (bool, error) {
+	if p == nil {
+		return false, nil
+	}
+	if d.Position == nil {
+		return true, nil
+	}
+	if *d.Position != *p {
+		return false, ErrSourceConflict
+	}
+	return false, nil
+}
+
+type sourceDocumentPlan struct {
+	doc     SourceDocument
+	upserts []Upsert
+	remove  []string
+	pending []string
+}
+
+// Both single and batch writes use the same revision-pinned decision.
+func (s *Store) planSourceDocument(ctx context.Context, source sourceState, rev string, req PutSourceDocumentRequest) (sourceDocumentPlan, error) {
+	old, _, err := s.SourceDocumentAt(ctx, rev, req.SourceID, req.ID)
+	if err != nil && !errors.Is(err, ErrSourceNotFound) {
+		return sourceDocumentPlan{}, err
+	}
+	doc := documentOf(old)
+	if err == nil && old.Data["deleted"] != true {
+		fill, err := doc.NeedsPosition(req.Position)
+		if err != nil {
+			return sourceDocumentPlan{}, err
+		}
+		same := sameSourceDocument(doc, req)
+		if same && !fill {
+			return sourceDocumentPlan{doc: doc}, nil
+		}
+		if req.IfVersion != "" && req.IfVersion != doc.Version {
+			return sourceDocumentPlan{}, ErrSourceConflict
+		}
+		if same {
+			return s.fillSessionPosition(ctx, rev, old, doc, req.Position)
+		}
+		if fill && doc.Content == req.Content {
+			return sourceDocumentPlan{}, ErrSourceConflict
+		}
+		if !req.ForceReplace && (source.Spec.Writes != "replace" || req.IfVersion != doc.Version) {
+			return sourceDocumentPlan{}, ErrSourceConflict
+		}
+	} else if req.IfVersion != "" {
+		return sourceDocumentPlan{}, ErrSourceConflict
+	}
+	if req.SyntheticOrigin == "" {
+		req.SyntheticOrigin = source.Spec.SyntheticOrigin
+	}
+	value, upserts := sourceDocumentRecords(req, old.Version+1)
+	if old.CreatedAt != "" {
+		value.CreatedAt = old.CreatedAt
+	}
+	upserts[0] = encodeRecord(value, "")
+	plan := sourceDocumentPlan{doc: documentOf(value), upserts: upserts}
+	for _, ref := range doc.Records {
+		plan.remove = append(plan.remove, ref.ID)
+	}
+	return plan, nil
 }
 
 func sourceDocumentRecords(req PutSourceDocumentRequest, generation int) (recordValue, []Upsert) {
