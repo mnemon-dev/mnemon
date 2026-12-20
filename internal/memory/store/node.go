@@ -807,6 +807,42 @@ func (db *DB) GetEmbedding(id string) ([]byte, error) {
 	return blob, nil
 }
 
+// GetActiveEmbeddings loads only the requested vectors, without reading insight
+// text. A present nil blob means an active insight has not been embedded yet.
+func (db *DB) GetActiveEmbeddings(ids []string) (map[string][]byte, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	ex := db.execer()
+	var version int
+	if err := ex.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return nil, fmt.Errorf("check embedding format: %w", err)
+	}
+	if version < embeddingFloat32UserVersion {
+		return nil, fmt.Errorf("legacy embeddings: migrate the store before reading float32 vectors")
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	rows, err := ex.Query(`SELECT id, embedding FROM insights WHERE deleted_at IS NULL AND id IN (`+marks+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	blobs := make(map[string][]byte, len(ids))
+	for rows.Next() {
+		var id string
+		var blob []byte
+		if err := rows.Scan(&id, &blob); err != nil {
+			return nil, err
+		}
+		blobs[id] = blob
+	}
+	return blobs, rows.Err()
+}
+
 // EmbeddedInsight pairs an insight ID, content, and its embedding blob.
 type EmbeddedInsight struct {
 	ID        string
