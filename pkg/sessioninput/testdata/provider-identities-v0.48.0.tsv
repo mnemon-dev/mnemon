@@ -1,0 +1,132 @@
+aider	aider-path-hash|myrepo/.aider.chat.history.md|2026-06-09 14:01:00|0
+aider	aider-path-hash|myrepo/.aider.chat.history.md|2026-06-09 15:30:00|0
+amp	T-019ca26f-aaaa-bbbb-cccc-dddddddddddd
+antigravity	aaaa1111-bbbb-cccc-dddd-eeeeeeeeeeee
+antigravity	aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+antigravity-cli	aaaa1111-bbbb-cccc-dddd-eeeeeeeeeeee
+antigravity-cli	aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+antigravity-cli	bbbbbbbb-cccc-dddd-eeee-ffffffffffff
+antigravity-cli	implicit-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+augure-code	3f2b1c9a-7d51-4e0a-9b2f-1c8a4d5e6f70
+augure-desktop	20260910_075655_ca54ab
+claude	blank_thinking_usage	b2000000-0000-4000-8000-000000000001	continuation
+claude	channel_messages	0f0f0f0f-0000-4000-8000-000000000000	continuation
+claude	channel_rewind
+claude	channel_rewind-c0	channel_rewind	fork
+claude	cost_state
+claude	peer_nonmeta_rewind
+claude	peer_nonmeta_rewind-retry	peer_nonmeta_rewind	fork
+claude	queued_peer_messages	00000000-0000-4000-8000-000000000001	continuation
+claude	queued_system_messages
+claude	system_messages
+claude	tool_call_pending
+claude	usage_peer_conversation
+claude	valid_session
+claude	websearch
+cline	sample_session
+codebuddy	conv_001
+codebuff	project:2026-07-15T20-01-32.065Z
+codex	22222222-2222-4222-8222-222222222222
+codex	3f2b1c9a-7d51-4e0a-9b2f-1c8a4d5e6f70
+codex	11111111-1111-4111-8111-111111111111
+codex	44444444-4444-4444-8444-444444444444	11111111-1111-4111-8111-111111111111	fork
+codex-cloud	thread-a
+commandcode	sess_123
+copilot	tool-test
+cortex	11111111-2222-3333-4444-555555555555
+cowork	c0000000-0000-4000-8000-000000000001
+cowork	agent-0000000000000001	c0000000-0000-4000-8000-000000000001	subagent
+crush	session
+cursor	session
+cursor-ide	0cd7922b-f080-4672-b26f-2d521feee055
+deepseek-harness	watch-id
+deepseek-tui	session_tools
+devin	session-123
+direct-api	0e4ba1a2-6f43-4c47-9c35-4d1f2c3b8a10
+evener	compaction
+evener	session
+evener	tool-session
+factory	0f9c1c2e-6f7d-4b3a-9c2e-1a2b3c4d5e6f
+forge	conv-001
+fx	child-session	parent-session	subagent
+fx	parent-session
+gemini	sess-uuid-tool-results
+goose	child	parent	subagent
+gptme	2026-06-13-write-hello-world
+grok	019f6000-0000-7000-8000-000000000001	019f5000-0000-7000-8000-000000000000	fork
+hermes	session
+icodemate	ses_f78ee770effebwbWXea2fzwUIu
+icodemate	ses_f78f34fafffeIugr4PB2oXkVD0
+icodemate	ses_f78f36bd6ffeTXo4UWv9dIETyI
+iflow	5de701fc-7454-4858-a249-95cac4fd3b51
+junie	session-260101-120000-abcd
+kilo	ses_f78ee770effebwbWXea2fzwUIu
+kilo	ses_f78f34fafffeIugr4PB2oXkVD0
+kilo	ses_f78f36bd6ffeTXo4UWv9dIETyI
+kilo-legacy	session
+kimi	abc123:uuid-1
+kimi-work	wd_agentsview_e901f41e2366:main:conv-3fac68340656963a67a35ba9
+kiro	sqlite-session
+kiro	session
+kiro-ide	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+kiro-ide	new-session
+mimocode	ses_f78ee770effebwbWXea2fzwUIu
+mimocode	ses_f78f34fafffeIugr4PB2oXkVD0
+mimocode	ses_f78f36bd6ffeTXo4UWv9dIETyI
+muse	0199a1b2-6c3d-7e4f-8a5b-000000000001
+muse	0199a1b2-6c3d-7e4f-8a5b-000000000002	0199a1b2-6c3d-7e4f-8a5b-000000000001	subagent
+muse-personal	11111111-2222-4333-8444-555555555555
+muse-personal	aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+omnigent	0:conv_kid	0:conv_root	subagent
+omnigent	0:conv_root
+omo	pi-test-session-uuid	2025-01-01T09-00-00-000Z_parent-uuid	fork
+omp	pi-test-session-uuid	2025-01-01T09-00-00-000Z_parent-uuid
+open-interpreter	01a1ad20-5c4f-7010-9529-8716a3356361
+openclaude	blank_thinking_usage
+openclaude	channel_messages
+openclaude	tool_call_pending
+openclaude	usage_peer_conversation
+openclaude	valid_session
+openclaude	websearch
+openclaw	main:real-tc
+opencode	ses_reason
+opencode	ses_f78ee770effebwbWXea2fzwUIu
+opencode	ses_f78f34fafffeIugr4PB2oXkVD0
+opencode	ses_f78f36bd6ffeTXo4UWv9dIETyI
+opencodereview	efb23cb0-2f65-4f32-9f9d-310b0614b737
+openhands	086c7ecf-6cb7-46b6-9fbc-b900358d1247
+pi	pi-test-session-uuid	2025-01-01T09-00-00-000Z_parent-uuid	fork
+piebald	42
+piebald	42-200	42	fork
+piebald	7
+piebald	99
+poolside	standalone_tools
+poolside	standalone_usage
+posit-assistant	11111111
+posit-assistant	22222222	11111111	subagent
+posit-assistant	33333333
+positron	test-session-123
+prime-agent	019c1234-session	019c0000-parent	fork
+prime-agent	pi-test-session-uuid	2025-01-01T09-00-00-000Z_parent-uuid	fork
+qclaw	main:real-tc
+qoder	11111111-1111-4111-8111-111111111111
+qwen	adc026b4-c620-43e4-8cc4-295593889d18
+qwenpaw	default:default_1
+reasonix	session-123
+roocode	test-task-tools
+shelley	cAUX1
+shelley	cMAIN1
+stepcode	pi-test-session-uuid	2025-01-01T09-00-00-000Z_parent-uuid	fork
+tau	session
+trae	session-1
+traex	3f2b1c9a-7d51-4e0a-9b2f-1c8a4d5e6f70
+traex	019fbcca-9fd4-7d20-83dc-0762b2f839b3	019fbc4a-48b9-7472-a0da-6d92901383db	subagent
+vibe	def456ghi-0000-0000-0000-000000000000
+visualstudio-copilot	4a8f63f6-7626-4416-a874-fc7bd2c3f005
+vscode-copilot	tools-456
+warp	conv-001
+windsurf	session-1
+workbuddy	11111111-1111-4111-8111-111111111111
+zcode	session-tools
+zed	10431c84-c47b-4e6c-b2df-f9f3b9ad025b
+zencoder	tc-123
