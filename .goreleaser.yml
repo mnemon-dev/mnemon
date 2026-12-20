@@ -63,6 +63,12 @@ archives:
     files:
       - LICENSE
       - README.md
+      - docs/*.md
+      - docs/*/*.md
+      - docs/*/*/*.md
+      - docs/logo/*.svg
+      - docs/assets/*.png
+      - docs/diagrams/*.jpg
       - CHANGELOG.md
       - src: internal/horizon/store/LICENSE.v8
         dst: .
@@ -84,6 +90,14 @@ archives:
       - LICENSE
       - src: docs/index-README.md
         dst: README.md
+      - &engine_guides
+        src: docs/{index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
+        dst: .
+        strip_parent: true
+      - &engine_guides_zh
+        src: docs/zh/{index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
+        dst: zh
+        strip_parent: true
       - CHANGELOG.md
       - src: internal/horizon/store/LICENSE.v8
         dst: .
@@ -105,12 +119,8 @@ archives:
       - LICENSE
       - src: docs/horizon-README.md
         dst: README.md
-      - src: docs/horizon-v1-abi.md
-        dst: .
-        strip_parent: true
-      - src: docs/HORIZON_UPGRADING.md
-        dst: .
-        strip_parent: true
+      - *engine_guides
+      - *engine_guides_zh
       - CHANGELOG.md
       - src: internal/horizon/store/LICENSE.v8
         dst: .

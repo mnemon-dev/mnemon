@@ -1,5 +1,7 @@
 # Mnemon Horizon (`mnemon-horizon`)
 
+**English** · [中文](zh/horizon-README.md)
+
 Horizon stores versioned source records and their chunks in SQLite (`horizon.db`). Events, facts, directives, threads and views can be traced back to the stored evidence. The standalone binary is distributed as `mnemon-horizon_<version>_<os>_<arch>` and via the `mnemon-dev/tap/mnemon-horizon` Homebrew cask.
 
 ## Local quickstart
@@ -37,7 +39,7 @@ horizon_demo write --source discussion --jsonl - <<'JSONL'
 JSONL
 ```
 
-`mnemon-index export` produces a JSON array of sessions. Convert each message to a record before using `--jsonl`. The [session import guide](https://github.com/mnemon-dev/mnemon/blob/master/docs/horizon-session-import.md) includes a conversion example.
+`mnemon-index export` produces a JSON array of sessions. Convert each message to a record before using `--jsonl`. The [session import guide](horizon-session-import.md) includes a conversion example.
 
 ## HTTP server
 

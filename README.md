@@ -69,8 +69,6 @@ Browse the knowledge accumulated by your agents in a standalone local website:
 ```sh
 mnemon web
 # Open http://127.0.0.1:8484
-
-Optional: [shared Memory service and paper strategy](docs/memory-service.md), with [composable records indexes](docs/records-indexes.md).
 ```
 
 Explore a searchable memory library, readable memory pages, a relationship graph,
@@ -574,14 +572,16 @@ make help           # show all targets
 
 See [Development and Deployment](docs/DEPLOYMENT.md) for Docker, Compose, Ollama embedding, and release setup.
 
-## Standalone Database Engines (`mnemon-index` & `mnemon-horizon`)
+## Standalone database engines
 
-In addition to the classic `mnemon` Memory CLI (`mnemon.db`, distributed via `@mnemon-dev/mnemon`, `mnemon_<version>_<os>_<arch>`, and `mnemon-dev/tap/mnemon`), this repository ships two standalone, zero-CGO SQLite database models with strict package isolation:
+Classic `mnemon` continues to use `mnemon.db` for `remember`, `recall`, `search`, `triage`, `setup`, hooks and the Web UI. Installing either standalone engine leaves existing data in place.
 
-- **[`mnemon-index`](docs/index-README.md) (`index.db`)** — Standalone session and document index database (`mnemon-index_<version>_<os>_<arch>`, `brew install --cask mnemon-dev/tap/mnemon-index`). Parses 88+ coding-agent session formats (`pkg/sessioninput`) and local Markdown directories into a hybrid FTS5 + trigram SQLite database (`pkg/index`) with final-reply turn extraction, rollout lineage ordering, byte-accurate source resolution (`resolve`), and read-only SQL guard enforcement (`query`).
-- **[`mnemon-horizon`](docs/horizon-README.md) (`horizon.db`)** — Standalone evidence-witnessed structured memory graph database (`mnemon-horizon_<version>_<os>_<arch>`, `brew install --cask mnemon-dev/tap/mnemon-horizon`). Organizes versioned `Source` records into `Event`, `Fact`, `Directive`, `Thread`, and `View` structures with deterministic timeline identities, operating either as a serverless local CLI (`--local`) or an HTTP `/v1/*` kernel (supporting built-in consolidation and witness-verified declarative `/v1/maintain` transactions).
+| Engine | Use | Homebrew installation |
+|---|---|---|
+| [Mnemon Index](docs/index-README.md) (`index.db`) | Index local sessions and Markdown documents, run full-text search and read-only SQL, and resolve results to their source text | `brew install --cask mnemon-dev/tap/mnemon-index` |
+| [Mnemon Horizon](docs/horizon-README.md) (`horizon.db`) | Store versioned records with evidence, organize threads and compose Views. Run locally or as an HTTP service | `brew install --cask mnemon-dev/tap/mnemon-horizon` |
 
-Existing `mnemon` commands (`remember`, `recall`, `search`, `triage`, `setup`, hooks, and Web UI) keep using native Memory (`mnemon.db`) with zero automatic migration or coupling.
+Both engines have separate macOS, Linux and Windows archives. The `@mnemon-dev/mnemon` npm package distributes only the classic CLI.
 
 ## Documentation
 
@@ -591,7 +591,7 @@ Existing `mnemon` commands (`remember`, `recall`, `search`, `triage`, `setup`, h
 - [Architecture Diagrams](docs/diagrams/) — system architecture, pipelines, lifecycle management
 - [Mnemon Index Quickstart](docs/index-README.md) — standalone `mnemon-index` (`index.db`) commands, session indexing, and read-only SQL guard
 - [Mnemon Horizon Quickstart](docs/horizon-README.md) — standalone `mnemon-horizon` (`horizon.db`) serverless CLI and `/v1/*` HTTP service
-- [Horizon v1 ABI Specification](docs/horizon-v1-abi.md) — `/v1/*` endpoints, execution modes, tokens, CLI tree, and schema invariants
+- [Horizon v1 ABI Specification](docs/horizon-v1-abi.md) — HTTP routes, permissions, source verification and View composition
 - [Session & Document Ingestion](docs/horizon-session-import.md) — 88+ agent session coverage, turn boundaries, and canonical record ingestion
 - [Horizon Upgrading & Rollback](docs/HORIZON_UPGRADING.md) — unified `horizon.db` storage layout, offline verification, and mode switching
 - [Go Engineering Standard](docs/development/go-engineering-standard.md) — maintainability, concurrency, persistence, testing, and review thresholds

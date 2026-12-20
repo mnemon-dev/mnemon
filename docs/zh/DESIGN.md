@@ -1,4 +1,6 @@
-# Mnemon — Design & Architecture
+# Mnemon — 设计与架构
+
+[English](../DESIGN.md) · **中文**
 
 > **Mnemon**（/ˈniːmɒn/），源自古希腊语 μνήμων（mnḗmōn），由 μνάομαι（"铭记"）与施事后缀 -μων 构成，意为"铭记者、善于记忆之人"。荷马在《奥德赛》中以 "καὶ γὰρ μνήμων εἰμί"（我记得很清楚）描述这一特质。在古希腊城邦制度中，Mnemones 是专职的记录官员，在财产交易与法律程序中承担见证与存档职责，是口述传统向书面记录过渡时期的制度性记忆载体。
 >
@@ -6,7 +8,7 @@
 
 Mnemon 是一个为 LLM agent 设计的持久化记忆系统。它采用 **LLM-Supervised** 模式：宿主 LLM 作为独立记忆 Binary 的外部编排者，通过符号化 CLI 接口交互，而 Binary 负责确定性的存储、图索引和生命周期管理。记忆以四图知识结构组织 — temporal、entity、causal、semantic 四种 edge。`mnemon` 记忆引擎仍以一个 Go binary + SQLite 实现，不依赖任何外部 API。
 
-本文档描述经典 `mnemon` Memory 引擎（`mnemon.db`）。关于同仓库并列发布的独立会话与文档索引库及结构化记忆图谱库，请参阅 [`mnemon-index`](../index-README.md) 与 [`mnemon-horizon`](../horizon-README.md)。
+本文档描述经典 `mnemon` Memory 引擎（`mnemon.db`）。关于同仓库并列发布的独立会话与文档索引库及结构化记忆图谱库，请参阅 [`mnemon-index`](index-README.md) 与 [`mnemon-horizon`](horizon-README.md)。
 
 ---
 

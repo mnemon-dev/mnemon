@@ -1,10 +1,12 @@
-# 将本地 Agent 会话或文档导入 Horizon
+# Import agent sessions and documents into Horizon
 
-`mnemon-index export` 从指定的原始文件读取会话。它从标准输入接收文件路径组成的 JSON 数组，输出会话对象数组。`mnemon-horizon write --jsonl` 要求每行一个记录对象。转换时保留原始消息的角色、正文、时间、定位符和会话顺序，方便后续回读与整理。
+**English** · [中文](zh/horizon-session-import.md)
 
-## 单个 Codex 会话示例
+`mnemon-index export` reads the source files selected by the caller. It takes a JSON array of paths on stdin and outputs a JSON array of sessions. `mnemon-horizon write --jsonl` expects one record per line. Map each message to a record and retain its role, text, timestamp, locator and position for resolution and consolidation.
 
-在 Bash 中准备好 `mnemon-index`、`mnemon-horizon` 和 Python 3，确保三个程序都在 `PATH` 内。可先运行 [Index 快速上手](index-README.md)，再设置 `export ROLLOUT="$sample/.codex/sessions/rollout-demo.jsonl"`。下面的检索词对应这个样本。使用自己的文件时，将 `ROLLOUT` 设为文件的绝对路径，并替换检索词。
+## Import a single Codex session
+
+Use Bash with `mnemon-index`, `mnemon-horizon` and Python 3 on `PATH`. Run the [Index quickstart](index-README.md) first, then set `export ROLLOUT="$sample/.codex/sessions/rollout-demo.jsonl"`. The query below matches that sample. For your own session, set `ROLLOUT` to an absolute path and change the query.
 
 <!-- test:quickstart -->
 ```bash
@@ -47,27 +49,26 @@ PY
 )
 ```
 
-示例在临时目录中运行，样本会写入一条用户消息和一条助手最终回复。提示如下。
+The example writes one user message and one final assistant reply in a temporary directory.
 
-- `id` 与 `position.session` 使用稳定标识的 SHA-256 十六进制值来满足标识符字符限制。`locator` 保存可用于 Index 回读的原始 `MessageUID`。要在 Index 中回读，需要先将同一文件同步到索引。
-- `ordinal` 来自消息原始顺序。缺少明确轮次时省略 `turn`。只为角色明确的会话记录传入 `position`。
-- 每批最多 500 条记录，还需满足请求大小限制。此示例面向小文件。大文件请按顺序拆批，持久化每批的回执，再继续写入。原始会话的分支、撤回和缺失文件需要调用方单独处理。
-- 旧记录缺少位置时，向同一来源重送相同 ID、角色和正文，并补上 `position`。此操作只适用于尚未整理的记录。遇到冲突时先核对已有位置、版本及整理状态。详见 [升级指南](HORIZON_UPGRADING.md)。
+- The SHA-256 hex values used for `id` and `position.session` encode stable identifiers within the allowed character set. `locator` retains the original `MessageUID`. To resolve it in Index, sync the same file into the index first.
+- Preserve the original `ordinal`. Omit `turn` if the source has no reliable turn ID. Only include `position` on records with a known user or assistant role.
+- The example is for small inputs. Split larger files into ordered batches of at most 500 records, observing the request size limit. Save each receipt before continuing. Handle branches, withdrawals and missing files explicitly in the calling application.
+- To supply a missing position, resend the same message ID, role and exact text to its original source with `position`. Only pending records qualify. Check the existing position, version and consolidation status on conflict. See the [upgrade guide](HORIZON_UPGRADING.md).
 
-## 单个 Markdown 文档
+## Import a Markdown document
 
-在 [Horizon 快速上手](horizon-README.md) 的 Bash 环境中，使用 `horizon_demo write --source arch-adr --id adr-001 --role document --file ./docs/adr/001.md` 导入选定文件。目录导入由调用方遍历文件，为每个文档提供稳定的 ID。
+In the Bash session from the [Horizon quickstart](horizon-README.md), use `horizon_demo write --source arch-adr --id adr-001 --role document --file ./docs/adr/001.md` to import a selected file. For directories, enumerate the files and supply a stable ID for each document.
 
+## Source coverage
 
-## 支持范围
+The Go parsers in `pkg/sessioninput` support more than 88 source formats, including locally stored coding sessions, synchronized Codex Cloud files and saved chat exports. They read available files without signing in to online services.
 
-覆盖 AgentsView **v0.51.0+ 的 88+ 个来源格式**。其中包含本地编码会话、Codex Cloud 已落盘同步文件，以及 ChatGPT、Claude.ai、Gemini Apps 和 Grok Web 的本地导出或已保存会话。运行时使用 `pkg/sessioninput` 纯 Go 解析器，无需安装外部工具或登录网站。
+| Input | Examples | How the parser reads it |
+|---|---|---|
+| Events, snapshots and patches | Claude Code, Codex, DSH, Pi, Copilot, Kimi, Cursor, Vibe | Recovers text from message types, branches and completion events, including Zstandard-compressed JSONL |
+| Local databases | OpenCode, Goose, Cursor IDE, Antigravity, Hermes, Zed, Warp | Opens SQLite read-only to decode text, compressed content or known Protobuf fields |
+| Project and IDE files | OpenHands, CodeBuddy, Posit Assistant, VS Code Copilot | Follows session indexes, message IDs and event paths |
+| Saved web conversations | ChatGPT, Claude.ai, Grok Web, Gemini Apps | Reads saved JSON, ZIP archives with supporting files and Takeout HTML |
 
-| 输入类型 | 常见来源 | 读取方式 |
-| --- | --- | --- |
-| 顺序事件、快照和补丁 | Claude Code、Codex、DSH、Pi、Copilot、Kimi、Cursor、Vibe | 按各自的消息类型、分支和已完成事件还原文本，支持 Zstandard 压缩的 JSONL |
-| 本地数据库 | OpenCode、Goose、Cursor IDE、Antigravity、Hermes、Zed、Warp | 只读 SQLite，按对应表结构解码文本、压缩块或已知 Protobuf 字段 |
-| 分散的工程或 IDE 文件 | OpenHands、CodeBuddy、Posit Assistant、VS Code Copilot | 通过会话索引、消息 ID 或事件路径找到组成同一会话的记录 |
-| 网页会话的本地副本 | ChatGPT、Claude.ai、Grok Web、Gemini Apps | 读取导出 JSON、包含支持文件的 ZIP 或 Gemini Apps 的 Takeout 活动 HTML。输入来自用户已保存的文件 |
-
-不同宿主对角色、分支和轮次结束状态的记录方式有差异。请先检查导出结果。[测试和样本来源](../pkg/sessioninput/testdata/README.md)列出了各读取器的验证范围。
+Role, branch and turn-completion information varies by host. Review the exported messages before importing them. See the [parser fixtures and coverage](https://github.com/mnemon-dev/mnemon/blob/master/pkg/sessioninput/testdata/README.md).

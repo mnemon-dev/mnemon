@@ -1,42 +1,44 @@
-# Mnemon Horizon v1 HTTP 与 CLI 接口
+# Mnemon Horizon v1 HTTP and CLI reference
 
-本页对应独立的 `mnemon-horizon` 二进制。`mnemon` 的经典记忆库和 `mnemon-index` 的本地索引分别使用自己的命令与数据目录。
+**English** · [中文](zh/horizon-v1-abi.md)
 
-## 运行方式
+This reference covers the standalone `mnemon-horizon` binary. Classic `mnemon` Memory and `mnemon-index` each have separate commands and data directories.
 
-| 场景 | 用法 |
+## Execution modes
+
+| Goal | Configuration |
 |---|---|
-| 直接访问本机数据 | 数据命令使用 `--local --user-id demo --data-root /absolute/path`。`--state-dir` 指定客户端操作日志目录。 |
-| 启动服务 | `mnemon-horizon serve --listen 127.0.0.1:8090 --data-root /absolute/path --auth-key-env HORIZON_API_KEY` |
-| 访问服务 | 使用 `--url http://127.0.0.1:8090` 和 `--auth-key-env` 指向的凭证环境变量。`--local` 与 `--url` 互斥。 |
-| 手动维护 | 由服务所有者以 `--consolidate off` 启动服务，再提交带原文证据的 `/v1/maintain` 请求。 |
-| 内置整理 | 配置模型后显式调用 `/v1/consolidate`，或选择 `--consolidate on-add` 或 `background`。 |
+| Open a local store | Pass `--local --user-id demo --data-root /absolute/path` to a data command. Use `--state-dir` to select the CLI operation journal directory. |
+| Start a service | `mnemon-horizon serve --listen 127.0.0.1:8090 --data-root /absolute/path --auth-key-env HORIZON_API_KEY` |
+| Connect to the service | Use `--url http://127.0.0.1:8090` with the credential environment variable selected by `--auth-key-env`. `--local` and `--url` are mutually exclusive. |
+| Apply an external maintenance plan | Start the service with `--consolidate off`. The owner can then submit source witnesses to `/v1/maintain`. |
+| Use built-in consolidation | Configure a model and call `/v1/consolidate` explicitly, or select `--consolidate on-add` or `background`. |
 
-从 `--memory-config`、默认配置文件 `~/.config/mnemon-horizon/memory-config.json` 或环境变量加载模型设置。`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 和 `MNEMON_HORIZON_LOCAL_BASE_URL` 都可能启用模型。`--local` 仅决定执行位置，`--consolidate off` 仅关闭自动整理。需要零模型验证时使用快速上手中的空白环境。
+Model settings can come from `--memory-config`, the default file `~/.config/mnemon-horizon/memory-config.json` or the environment. `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` and `MNEMON_HORIZON_LOCAL_BASE_URL` can enable model access. `--local` controls where the command runs. `--consolidate off` disables automatic consolidation. Use the clean environment in the quickstart to test without model calls.
 
-## 数据面
+## Data API
 
-请求使用 UTF-8 JSON，`Content-Type: application/json`。在 `Authorization` 请求头中传入 `Bearer <token>`。服务主密钥允许指定租户，POST 请求体或 GET 查询参数提供 `userId`。受限令牌绑定租户，只能使用获授权的范围。管理员令牌独立配置。
+Send UTF-8 JSON with `Content-Type: application/json`. Use `Authorization: Bearer <token>`. When using the service key, specify the tenant with `userId` in the POST body or GET query. Restricted tokens bind the caller to a tenant and permitted scopes. Configure the admin token separately.
 
-| 路由 | 权限 | 主要参数和结果 |
+| Route | Access | Parameters and results |
 |---|---|---|
-| `GET /`、`GET /health`、`GET /ready` | 探活 | 可达性与服务就绪状态 |
-| `POST /v1/write` | `sources` | 向 `sourceId` 原子写入记录，返回记录、版本、分块引用及操作 ID |
-| `POST /v1/consolidate` | `sources` | 指定 `sourceId` 或 `sourceIds`，对待处理记录运行内置整理 |
-| `POST /v1/search` | `views` | 传入 `query`，可用 `sourceIds`、`topK`、`maxCharacters` 和 `recent` 限定检索，返回内容和引文 |
-| `POST /v1/resolve` | `views` | 按 `chunkIds` 回读引文，可传 `expandContext`、`neighborChunks` 和 `maxExpandChars` |
-| `POST /v1/maintain` | 仅所有者，自动整理关闭 | 提交 `opId` 和 `plan`，以待处理原文为证据维护脉络 |
-| `POST /v1/compose` | `views` | 以 `action` 和 `id` 组合、读取或删除引用式 View |
-| `GET /v1/operations/{opId}`、`POST /v1/operations/get` | `operations` | 使用操作 ID 查询状态和结果 |
-| `GET /v1/events` | `views` | SSE 事件流，按令牌的租户和权限过滤 |
+| `GET /`, `GET /health`, `GET /ready` | Probes | Service health and readiness |
+| `POST /v1/write` | `sources` | Atomically write records to `sourceId` and obtain versions, chunk references and an operation ID |
+| `POST /v1/consolidate` | `sources` | Run built-in consolidation for pending records in `sourceId` or `sourceIds` |
+| `POST /v1/search` | `views` | Supply `query` and optional `sourceIds`, `topK`, `maxCharacters` and `recent` to retrieve content and citations |
+| `POST /v1/resolve` | `views` | Read the original text for `chunkIds` with optional `expandContext`, `neighborChunks` and `maxExpandChars` |
+| `POST /v1/maintain` | Owner only, automatic consolidation off | Apply `plan` with `opId` against pending source evidence |
+| `POST /v1/compose` | `views` | Compose, read or delete a reference-based View by `action` and `id` |
+| `GET /v1/operations/{opId}`, `POST /v1/operations/get` | `operations` | Look up the operation state and result |
+| `GET /v1/events` | `views` | Receive server-sent events filtered by tenant and token permissions |
 
-早期预览接口 `/v1/add`、`/v1/sources/*`、`/v1/workspace/*`、`/v1/views/*` 和 `/v1/citations/resolve` 已移除。`--mode full` 和 `--mode lite` 使用上表的路由。切换模式不会恢复旧路由。
+The preview endpoints `/v1/add`, `/v1/sources/*`, `/v1/workspace/*`, `/v1/views/*` and `/v1/citations/resolve` have been removed. Both `--mode full` and `--mode lite` use the routes above.
 
-## 记录与证据
+## Records and evidence
 
-一次写入可用顶层 `content`、嵌套 `record`、`records` 数组或 `jsonl` 字符串，选择其中一种。请求体限制为 4 MiB，批次最多 500 条。单条记录可包含 `id`、`content`、`role`、`locator`、`title`、`eventAt` 和 `supersedes`。时间用 RFC 3339 表示。可为 `record` 或 `records` 中的内容提供 `contentHash`，使用 SHA-256 十六进制值或前 32 个十六进制字符。
+Choose one input form per write request. Use top-level `content`, a nested `record`, a `records` array or a `jsonl` string. A request is limited to 4 MiB and a batch to 500 records. Records accept `id`, `content`, `role`, `locator`, `title`, `eventAt` and `supersedes`. Use RFC 3339 timestamps. The optional `contentHash` in `record` or `records` accepts a SHA-256 hex digest or its first 32 hex characters.
 
-给会话消息补充 `position` 时，使用嵌套记录或 JSONL。角色须为 `user` 或 `assistant`。`session` 和可选的 `turn` 使用 1 到 128 个英文字母、数字、点、下划线或短横线。`ordinal` 为非负整数。示例以 `POST /v1/write` 开始。
+Provide `position` inside a record or JSONL line. It requires a `user` or `assistant` role. Use 1–128 ASCII letters, digits, dots, underscores or hyphens for `session` and the optional `turn`. Supply a nonnegative integer `ordinal`. Start the example with `POST /v1/write`.
 
 ```json
 {
@@ -52,11 +54,11 @@
 }
 ```
 
-同一来源内使用稳定的记录 ID。完全相同的重送可复用已有记录。给原文相同、仍待整理的旧消息补录位置时使用新的 `opId`，保留原有记录和分块 ID。已知位置出现冲突会拒绝写入。修改原文时显式传入 `writeMode: "replace"`，并可用 `ifVersion` 检查预期版本。
+Keep IDs stable within a source. Replaying an identical record can reuse it. To fill a missing position on a pending record, use a fresh `opId` and the exact original text. The record generation and chunk IDs are preserved. A conflicting position is rejected. To change content, explicitly specify `writeMode: "replace"` and optionally provide `ifVersion` to check the expected version.
 
-### 手动维护脉络
+### Maintain threads
 
-使用相同租户和来源，将下列请求发送到 `POST /v1/maintain`。示例的 `hash` 是 `SQLite.` 这 7 个字节的完整 SHA-256，末尾没有换行。`[start, end)` 按原文 UTF-8 字节计数。`document` 对应写入时的记录 ID。
+Send this request to `POST /v1/maintain` for the same tenant and source. The `hash` below is the complete SHA-256 digest of the seven bytes of `SQLite.` without a trailing newline. `[start, end)` denotes UTF-8 byte offsets in the original text. `document` identifies the record written above.
 
 ```json
 {
@@ -76,21 +78,21 @@
 }
 ```
 
-- `changes[].evidence` 使用从 0 开始的证据序号。所有证据都必须有引用。证据与变更各限 1 到 128 条，整个请求最多 256 KiB。
-- 用 `event` 和非空标题建立 `new:` 别名。响应中的 `threads` 将别名映射到实际脉络 ID。延续脉络时使用已分配的 ID 与现有标题。
-- 另支持 `fact` 和 `directive`。`fact` 需要 `key`，可标记 `conflict` 或 `withdrawn`。服务端核验原文覆盖范围并分配持久标识。
-- 受限令牌即使具有 `sources` 权限也无法执行维护。权限或自动整理模式不满足条件时会返回 HTTP 403 和 `maintenance_disabled`。
+- `changes[].evidence` contains zero-based evidence indexes. Reference every witness. Each of the evidence and change arrays takes 1–128 entries. The request is limited to 256 KiB.
+- Begin a `new:` alias with an `event` and a nonempty title. The `threads` response maps aliases to allocated IDs. To extend a thread, use its assigned ID and existing title.
+- Changes also support `fact` and `directive`. Facts require `key` and can set `conflict` or `withdrawn`. The engine checks source coverage and allocates persistent IDs.
+- A restricted token with `sources` scope cannot perform maintenance. Insufficient ownership or an incompatible consolidation mode returns HTTP 403 with `maintenance_disabled`.
 
-### 组合 View
+### Compose a View
 
-`POST /v1/compose` 接受以 `question-` 开头的 `id`。创建时传入 `action: "compose"`、`task` 和 `evidence` 数组。每个引用指定已关联的 `thread`、`chunk`、该记录内容哈希的前 32 个十六进制字符 `hash`，还可提供位于分块内的原文字节区间 `start` 与 `end`。服务端校验关联和区间，拒绝重复引用。
+Use an `id` beginning with `question-` for `POST /v1/compose`. Create a View with `action: "compose"`, `task` and an `evidence` array. Each reference contains an existing `thread` and `chunk` association and a `hash` made from the first 32 hex characters of the record content digest. Optional `start` and `end` byte offsets must lie within the chunk. The server checks associations and offsets and rejects duplicate references.
 
-`action: "read"` 返回当前组合及其 `revision`。更新时传入该版本与完整引用集合。删除时传入 `action: "delete"` 和当前版本。发生版本冲突后重新读取，再决定是否重试。
+`action: "read"` returns the current composition and its `revision`. Supply that revision and the full reference set for updates. Delete with `action: "delete"` and the current revision. On a version conflict, read again before deciding whether to retry.
 
-## 操作与恢复
+## Operations and recovery
 
-为支持 `opId` 的操作分配稳定 ID。网络中断时先按 ID 查询结果。相同请求的重试沿用原 ID，修改请求内容时分配新 ID。HTTP 400 时检查字段和范围，401 或 403 时检查凭证和权限，409 时核对请求、版本、位置和原文状态。
+Assign a stable ID to each operation that accepts `opId`. If the connection fails, query that ID first. Keep the ID for retries of the same request and allocate another for a changed request. For HTTP 400 check fields and ranges, for 401 or 403 check credentials and permissions, and for 409 check the request, versions, positions and source state.
 
-CLI 数据命令包括 `write`、`consolidate`、`search`、`resolve`、`op last` 和 `op get`。维护和组合使用 HTTP 接口。`mnemon-horizon admin token` 可生成凭证，`admin token issue|list|revoke` 管理受限令牌。管理接口使用独立的 `--admin-token-env`，可通过 `--admin-listen` 配置单独监听地址。请勿在命令行参数、日志或仓库中保存令牌。
+The data CLI includes `write`, `consolidate`, `search`, `resolve`, `op last` and `op get`. Use HTTP for maintenance and composition. `mnemon-horizon admin token` generates a credential. `admin token issue|list|revoke` manages restricted tokens. Configure the admin credential with `--admin-token-env` and a separate listener with `--admin-listen` if needed. Keep tokens out of command arguments, logs and repositories.
 
-租户数据位于数据根目录的 `users` 子目录中。参见[存储升级与回滚](HORIZON_UPGRADING.md)了解离线校验与迁移。
+Tenant data lives under `users` in the data root. See the [upgrade guide](HORIZON_UPGRADING.md) for offline verification and migration.

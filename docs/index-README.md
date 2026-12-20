@@ -1,5 +1,7 @@
 # Mnemon Index (`mnemon-index`)
 
+**English** · [中文](zh/index-README.md)
+
 Index local agent sessions and Markdown directories in SQLite (`index.db`), search with FTS5 and trigrams, and resolve matches to their original text. These operations run locally without model calls. The standalone binary is distributed as `mnemon-index_<version>_<os>_<arch>` and via the `mnemon-dev/tap/mnemon-index` Homebrew cask.
 
 ## Quickstart
@@ -45,7 +47,7 @@ Expect two messages in `codex:demo`. The last command uses the `message_uid` fro
 
 For `search` and `query`, choose `--cwd /path/to/project`, `--sessions codex:demo` or `--scope all`. Use the last option only when you intend to search across the index.
 
-The Go packages `github.com/mnemon-dev/mnemon/pkg/sessioninput` and `github.com/mnemon-dev/mnemon/pkg/index` expose the parser and index separately. For a session-to-record conversion example, see the [Horizon import guide](https://github.com/mnemon-dev/mnemon/blob/master/docs/horizon-session-import.md).
+The Go packages `github.com/mnemon-dev/mnemon/pkg/sessioninput` and `github.com/mnemon-dev/mnemon/pkg/index` expose the parser and index separately. For a session-to-record conversion example, see the [Horizon import guide](horizon-session-import.md).
 
 ## License
 

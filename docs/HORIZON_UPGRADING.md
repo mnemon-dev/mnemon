@@ -1,5 +1,7 @@
 # Mnemon Horizon storage upgrades and rollback
 
+**English** · [中文](zh/HORIZON_UPGRADING.md)
+
 Horizon stores tenant data under `<data-root>/users/<userKey>/`. New unified stores use `horizon.db`. Legacy split stores use `records.db`, `memory-index.db` (or `memory-agent.db`) and `memory-views.db`. The model budget ledger is separate from the tenant databases. Check the configured `budgetFile` and the default `model-budget.db` under the data root.
 
 ## Before upgrading

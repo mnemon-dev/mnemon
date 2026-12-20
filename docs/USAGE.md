@@ -1,5 +1,7 @@
 # Mnemon Memory — Usage & Reference
 
+**English** · [中文](zh/USAGE.md)
+
 > You don't run Memory commands yourself — the agent does, driven by hooks and guided by the skill file. This document covers the root Memory CLI (`mnemon`) for understanding what the agent can do, debugging, and advanced manual operation. For the standalone session index and structured memory engines, see [`mnemon-index`](index-README.md) and [`mnemon-horizon`](horizon-README.md).
 
 ---

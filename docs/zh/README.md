@@ -29,7 +29,7 @@
 
 LLM 智能体在会话之间会遗忘一切。上下文压缩丢失关键决策，跨会话知识消失，长对话将早期信息推出窗口。
 
-Mnemon 为你的 LLM 提供持久的跨会话记忆 — 四图知识存储、意图感知检索、重要度衰减、自动去重。主 `mnemon` 记忆 CLI 依然是零 API 密钥、一条命令部署的单一本地二进制；同时本仓库还并列提供两个独立的纯 Go SQLite 专用数据库引擎：[`mnemon-index`](../index-README.md)（`index.db`，多宿主会话与文档全文索引库）与 [`mnemon-horizon`](../horizon-README.md)（`horizon.db`，证据见证型结构化记忆图谱库）。现有 `remember`、`recall`、`search`、`triage`、`setup`、hooks 与 Web 功能继续完整使用原有 `mnemon.db`，互不干扰。
+Mnemon 为 Agent 提供跨会话记忆，使用四种关系组织知识，支持按意图检索、重要度衰减和自动去重。经典 `mnemon` 命令行工具无需 API 密钥。需要单独索引或整理会话时，可选择 [Mnemon Index](index-README.md) 和 [Mnemon Horizon](horizon-README.md)。
 
 > **Claude Max / Pro 订阅用户？** Mnemon 完全通过你现有的订阅运作——不需要额外的 API 密钥。你的 LLM 订阅*本身*就是智能层。两条命令即可完成。
 
@@ -474,12 +474,16 @@ make help           # 显示所有目标
 
 **可选**：[Ollama](https://ollama.ai) 或 OpenAI 兼容的嵌入服务器
 
-## 独立专用数据库引擎（`mnemon-index` 与 `mnemon-horizon`）
+## 独立数据库引擎
 
-除主 `mnemon` CLI（`mnemon.db`，通过 `@mnemon-dev/mnemon`、`mnemon_<version>_<os>_<arch>` 及 `mnemon-dev/tap/mnemon` 分发）外，仓库还提供两个代码完全隔离的独立 SQLite 数据库模型：
+经典 `mnemon` 继续使用 `mnemon.db`。`remember`、`recall`、`search`、`triage`、`setup`、Hook 和 Web 界面保持原有存储方式。安装独立引擎不会自动迁移已有数据。
 
-- **[`mnemon-index`](../index-README.md)（`index.db`）**：独立本地会话与文档索引数据库（`mnemon-index_<version>_<os>_<arch>`，`brew install --cask mnemon-dev/tap/mnemon-index`）。基于公共包 `pkg/sessioninput` 与 `pkg/index` 解析 88+ 种宿主会话（精准提取用户发言与助手最终回复、维护派生血缘与信封剥离）及本地 Markdown 文档，提供 FTS5 + Trigram 混合全文检索、字节级原文解析（`resolve`）与只读 SQL 守卫（`query`）。
-- **[`mnemon-horizon`](../horizon-README.md)（`horizon.db`）**：独立证据见证型结构化记忆图谱数据库（`mnemon-horizon_<version>_<os>_<arch>`，`brew install --cask mnemon-dev/tap/mnemon-horizon`）。围绕版本化 `Source` 维护 `Event`、`Fact`、`Directive`、`Thread` 与 `View` 图谱及确定性持久身份，支持免守护进程本地执行（`--local`）与 `/v1/*` HTTP 服务（含内置 `Consolidate` 与证据校验写事务 `/v1/maintain`）。
+| 引擎 | 用途 | Homebrew 安装命令 |
+|---|---|---|
+| [Mnemon Index](index-README.md)（`index.db`） | 索引本地会话与 Markdown 文档，执行全文检索和只读 SQL，按标识回读原文 | `brew install --cask mnemon-dev/tap/mnemon-index` |
+| [Mnemon Horizon](horizon-README.md)（`horizon.db`） | 保存带版本的记录与原文证据，整理脉络并组合 View。可直接在本地运行，也可启动 HTTP 服务 | `brew install --cask mnemon-dev/tap/mnemon-horizon` |
+
+两个引擎均有独立的 macOS、Linux 和 Windows 发行包。npm 包 `@mnemon-dev/mnemon` 只分发经典 CLI。
 
 ## 文档
 
@@ -487,11 +491,11 @@ make help           # 显示所有目标
 - [Memory 用法与参考](USAGE.md) — 根级 Memory 命令、`triage`、导入、回执与嵌入向量支持
 - [记忆导入指南](IMPORT.md) — 导入历史聊天的 schema 与 LLM 提取提示词
 - [架构图](../diagrams/) — 系统架构、记忆/召回流程、四图模型、生命周期管理
-- [Mnemon Index 快速上手](../index-README.md) — 独立 `mnemon-index`（`index.db`）索引命令与只读 SQL 守卫
-- [Mnemon Horizon 快速上手](../horizon-README.md) — 独立 `mnemon-horizon`（`horizon.db`）Serverless CLI 与 `/v1/*` 服务
-- [Horizon v1 ABI 规范](../horizon-v1-abi.md) — `/v1/*` 完整接口契约、鉴权模式、CLI 命令树与存储布局
-- [会话与文档采集说明](../horizon-session-import.md) — 88+ 种宿主会话覆盖范围、轮次边界与标准记录映射
-- [Horizon 存储升级与回滚](../HORIZON_UPGRADING.md) — 单文件 `horizon.db` 布局校验、迁移与运行模式切换
+- [Mnemon Index 快速上手](index-README.md) — 独立 `mnemon-index`（`index.db`）索引命令与只读 SQL 守卫
+- [Mnemon Horizon 快速上手](horizon-README.md) — 独立 `mnemon-horizon`（`horizon.db`）本地命令与 HTTP 服务
+- [Horizon v1 ABI 规范](horizon-v1-abi.md) — HTTP 路由、权限、原文校验与 View 组合
+- [会话与文档采集说明](horizon-session-import.md) — 88+ 种宿主会话覆盖范围、轮次边界与标准记录映射
+- [Horizon 存储升级与回滚](HORIZON_UPGRADING.md) — 单文件 `horizon.db` 布局校验、迁移与运行模式切换
 - [Go 工程规范](../development/go-engineering-standard.md) — 可维护性、并发、持久化、测试与质量门禁
 
 ## 参考文献

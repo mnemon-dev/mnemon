@@ -1,6 +1,8 @@
 # Mnemon Memory — 用法与参考
 
-> 你不需要自己运行 Memory 命令 — agent 会在 Hook 和 Skill 指引下执行。本文档介绍根命名空间下的 Memory CLI（`mnemon`），供理解能力、调试和高级手动操作使用。关于独立会话索引库与结构化记忆库，请参阅 [`mnemon-index`](../index-README.md) 与 [`mnemon-horizon`](../horizon-README.md)。
+[English](../USAGE.md) · **中文**
+
+> 你不需要自己运行 Memory 命令 — agent 会在 Hook 和 Skill 指引下执行。本文档介绍根命名空间下的 Memory CLI（`mnemon`），供理解能力、调试和高级手动操作使用。关于独立会话索引库与结构化记忆库，请参阅 [`mnemon-index`](index-README.md) 与 [`mnemon-horizon`](horizon-README.md)。
 
 ---
 
