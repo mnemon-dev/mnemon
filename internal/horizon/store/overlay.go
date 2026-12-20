@@ -207,4 +207,3 @@ func ScopeKey(scope Scope) string { return scopeKey(scope) }
 
 // ReadOnly reports whether the overlay was opened read-only.
 func (o *Overlay) ReadOnly() bool { return o != nil && o.readonly }
-

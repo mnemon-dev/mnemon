@@ -188,4 +188,3 @@ func ProbabilityOrder(a, b float64) int {
 	}
 	return 0
 }
-

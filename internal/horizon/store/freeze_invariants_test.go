@@ -654,4 +654,3 @@ func TestSaveExtractionConstantTimeWith10KBackfills(t *testing.T) {
 		t.Fatalf("SaveExtraction median latency regressed with 10K backfill rows: got %v (want <2ms)", median)
 	}
 }
-
