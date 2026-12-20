@@ -10,6 +10,16 @@ import (
 	"testing"
 )
 
+func TestVersion(t *testing.T) {
+	for _, arg := range []string{"--version", "-v"} {
+		var out, errBuf bytes.Buffer
+		code := run([]string{arg}, &out, &errBuf)
+		if code != 0 || errBuf.Len() != 0 || out.String() != "mnemon-index version "+version+"\n" {
+			t.Fatalf("%s: code=%d stdout=%q stderr=%q", arg, code, out.String(), errBuf.String())
+		}
+	}
+}
+
 func TestCLIAllFourVerbs(t *testing.T) {
 	tmp := t.TempDir()
 	dbPath := filepath.Join(tmp, "index.db")

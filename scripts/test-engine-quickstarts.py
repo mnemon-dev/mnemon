@@ -48,9 +48,16 @@ def example(name, cwd, env):
 
 
 def check(binaries, tmp, docs):
+    env = {"HOME": str(tmp), "TMPDIR": str(tmp), "PATH": f"{tmp}:/usr/bin:/bin"}
+    versions = set()
     for name in ("mnemon-index", "mnemon-horizon"):
         shutil.copy2(binaries / name, tmp / name)
-    env = {"HOME": str(tmp), "TMPDIR": str(tmp), "PATH": f"{tmp}:/usr/bin:/bin"}
+        output = subprocess.check_output([tmp / name, "--version"], cwd=tmp, env=env, text=True, timeout=10)
+        match = re.fullmatch(rf"{name} version (\S+)\n", output)
+        assert match, f"Unexpected version output: {output!r}"
+        versions.add(match[1])
+    assert len(versions) == 1, f"Engine versions differ: {versions}"
+
     sync, search, query, resolved = example(docs / "index-README.md", tmp, env)
     assert sync["messagesWritten"] == 2
     assert search["rows"][0]["message_uid"] == resolved["messageUid"] == "session://codex/demo#user/m1"

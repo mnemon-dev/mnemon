@@ -23,6 +23,8 @@ import (
 	"github.com/mnemon-dev/mnemon/pkg/sessioninput"
 )
 
+var version = "dev"
+
 func tuneIndexMemory() {
 	if os.Getenv("GOGC") == "" {
 		debug.SetGCPercent(35)
@@ -52,8 +54,13 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-v") {
+		_, err := fmt.Fprintf(stdout, "mnemon-index version %s\n", version)
+		return err
+	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprintln(stdout, "mnemon-index — unified multi-format local/hub SQLite index (Layer 3, Schema v3)\nCommands: sync | query | search | resolve | status | discover | export | ingest | stores | archive")
+		fmt.Fprintln(stdout, "  -v, --version  Print the build version")
 		return nil
 	}
 	switch args[0] {
