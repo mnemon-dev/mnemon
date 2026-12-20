@@ -23,8 +23,7 @@ var showCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_ = db.IncrementAccessCount(insight.ID)
-		db.LogOp("show", insight.ID, "full insight")
+		db.LogRead("show", insight.ID, "full insight", []string{insight.ID})
 
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")

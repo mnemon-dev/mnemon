@@ -27,6 +27,20 @@ func testDB(t *testing.T) *DB {
 	return db
 }
 
+func TestOpenConfiguresBusyTimeout(t *testing.T) {
+	db := testDB(t)
+	db.conn.SetMaxIdleConns(0)
+	for range 2 {
+		var timeout int
+		if err := db.conn.QueryRow("PRAGMA busy_timeout").Scan(&timeout); err != nil {
+			t.Fatal(err)
+		}
+		if timeout != 5000 {
+			t.Fatalf("busy_timeout = %d, want 5000 milliseconds", timeout)
+		}
+	}
+}
+
 func makeInsight(id, content string, importance int) *model.Insight {
 	now := time.Now().UTC()
 	return &model.Insight{
@@ -1751,4 +1765,39 @@ func TestLoadKnownEntities_SkipsDeleted(t *testing.T) {
 	if known["Banana"] {
 		t.Errorf("'Banana' is on a soft-deleted insight — must not appear, got %v", known)
 	}
+}
+
+func TestLogReadGroupsAllMetadataInOneWrite(t *testing.T) {
+	db := testDB(t)
+	ids := []string{"first-hit", "second-hit"}
+	for _, id := range ids {
+		if err := db.InsertInsight(makeInsight(id, id, 3)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want int) {
+		t.Helper()
+		for _, id := range ids {
+			row, err := db.GetInsightByID(id)
+			if err != nil || row.AccessCount != want {
+				t.Fatalf("insight %s = %+v, err = %v, want %d accesses", id, row, err, want)
+			}
+		}
+		log, err := db.GetOplog(10)
+		if err != nil || len(log) != want {
+			t.Fatalf("oplog = %+v, err = %v, want %d rows", log, err, want)
+		}
+	}
+	// Force failure after one update without relying on time or a scheduler.
+	if _, err := db.conn.Exec(`CREATE TRIGGER fail_second BEFORE UPDATE OF access_count ON insights
+		WHEN OLD.id = 'second-hit' BEGIN SELECT RAISE(ABORT, 'second update blocked'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	db.LogRead("recall", "", "two hits", ids)
+	check(0)
+	if _, err := db.conn.Exec("DROP TRIGGER fail_second"); err != nil {
+		t.Fatal(err)
+	}
+	db.LogRead("recall", "", "two hits", ids)
+	check(1)
 }

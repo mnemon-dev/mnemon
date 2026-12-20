@@ -44,11 +44,11 @@ var searchCmd = &cobra.Command{
 		results := search.KeywordSearch(all, query, searchLimit)
 
 		// Increment access count for returned results
-		for _, r := range results {
-			_ = db.IncrementAccessCount(r.Insight.ID)
+		ids := make([]string, len(results))
+		for i, r := range results {
+			ids[i] = r.Insight.ID
 		}
-
-		db.LogOp("search", "", fmt.Sprintf("q=%s hits=%d", query, len(results)))
+		db.LogRead("search", "", fmt.Sprintf("q=%s hits=%d", query, len(results)), ids)
 		if searchBrief {
 			brief := make([]briefResult, 0, len(results))
 			for _, result := range results {

@@ -81,8 +81,7 @@ func (s *Service) Dispatch(ctx context.Context, raw []byte) (any, error) {
 		}
 		insight, err := s.db.GetInsightByID(req.ID)
 		if err == nil {
-			_ = s.db.IncrementAccessCount(insight.ID)
-			s.db.LogOp("show", insight.ID, "full insight")
+			s.db.LogRead("show", insight.ID, "full insight", []string{insight.ID})
 		}
 		return insight, err
 	case "native.search", "native.recall":
@@ -99,10 +98,11 @@ func (s *Service) query(req Request, vector []float64, intent *search.Intent) (a
 	if req.Operation == "native.recall" && req.Basic {
 		results, err := s.db.QueryInsights(store.QueryFilter{Keyword: req.Query, Category: req.Category, Source: req.Source, Limit: req.Limit})
 		if err == nil {
-			for _, result := range results {
-				_ = s.db.IncrementAccessCount(result.ID)
+			ids := make([]string, len(results))
+			for i, result := range results {
+				ids[i] = result.ID
 			}
-			s.db.LogOp("recall:basic", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(results)))
+			s.db.LogRead("recall:basic", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(results)), ids)
 		}
 		return results, err
 	}
@@ -112,20 +112,22 @@ func (s *Service) query(req Request, vector []float64, intent *search.Intent) (a
 	}
 	if req.Operation == "native.search" {
 		results := search.KeywordSearch(all, req.Query, req.Limit)
-		for _, result := range results {
-			_ = s.db.IncrementAccessCount(result.Insight.ID)
+		ids := make([]string, len(results))
+		for i, result := range results {
+			ids[i] = result.Insight.ID
 		}
-		s.db.LogOp("search", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(results)))
+		s.db.LogRead("search", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(results)), ids)
 		return results, nil
 	}
 	entities := graph.ExtractEntitiesIndexed(req.Query, store.KnownEntities(all))
 	response, err := search.IntentAwareRecallFiltered(s.db, all, req.Query, vector, entities, req.Limit, intent,
 		search.Filter{Category: req.Category, Source: req.Source})
 	if err == nil {
-		for _, result := range response.Results {
-			_ = s.db.IncrementAccessCount(result.Insight.ID)
+		ids := make([]string, len(response.Results))
+		for i, result := range response.Results {
+			ids[i] = result.Insight.ID
 		}
-		s.db.LogOp("recall", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(response.Results)))
+		s.db.LogRead("recall", "", fmt.Sprintf("q=%s hits=%d", req.Query, len(response.Results)), ids)
 	}
 	return response, err
 }

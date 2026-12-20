@@ -21,6 +21,26 @@ func (db *DB) LogOp(operation, insightID, detail string) {
 	}
 }
 
+// LogRead records a single read's access counts and operation together.
+// The first write acquires the SQLite writer lock. If it times out, skip the
+// remaining metadata instead of waiting once per result while serving a read.
+func (db *DB) LogRead(operation, insightID, detail string, ids []string) {
+	if db.readOnly {
+		return
+	}
+	err := db.InTransaction(func() error {
+		for _, id := range ids {
+			if err := db.IncrementAccessCount(id); err != nil {
+				return err
+			}
+		}
+		return db.RecordOp(operation, insightID, detail)
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: read metadata: %v\n", err)
+	}
+}
+
 // RecordOp durably appends one operation and reports insertion failures. Use it
 // for destructive transitions whose state change and audit evidence must commit
 // or roll back together. Callers must invoke it inside the same transaction as
