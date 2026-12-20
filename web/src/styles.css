@@ -1602,6 +1602,7 @@ button {
   grid-template-columns: minmax(0, 1fr) 270px;
 }
 .graph-surface {
+  container-type: inline-size;
   height: 510px;
   position: relative;
   min-width: 0;
@@ -1704,6 +1705,17 @@ button {
   border-radius: 4px;
   padding: 0 2px;
   cursor: pointer;
+}
+@container (max-width: 610px) {
+  .graph-modes {
+    bottom: 68px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+  }
+  .graph-modes select {
+    max-width: 100%;
+  }
 }
 .graph-modes select:hover {
   background: var(--hover);

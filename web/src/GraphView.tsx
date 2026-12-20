@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import cytoscape, { type Core, type NodeSingular } from "cytoscape";
+import cytoscape, { type Core, type EdgeSingular, type NodeSingular } from "cytoscape";
 import {
   ArrowRight,
   Expand,
@@ -41,6 +41,16 @@ interface GraphRelationship {
   target: string;
   type: string;
   weight: number;
+}
+
+function describeEdge(edge: EdgeSingular): GraphRelationship {
+  return {
+    id: edge.id(),
+    source: String(edge.source().data("fullTitle")),
+    target: String(edge.target().data("fullTitle")),
+    type: String(edge.data("label")),
+    weight: Number(edge.data("weight")),
+  };
 }
 
 function graphPalette() {
@@ -332,8 +342,6 @@ function GraphCanvas({
   canFocus,
   onViewMode,
   locateRef,
-  relationship,
-  onInspectEdge,
 }: {
   data: GraphData;
   selected: string;
@@ -345,8 +353,6 @@ function GraphCanvas({
   canFocus: boolean;
   onViewMode: (mode: "global" | "focus" | "focus2") => void;
   locateRef: RefObject<((id: string) => void) | null>;
-  relationship: GraphRelationship | null;
-  onInspectEdge: (edge: GraphRelationship | null) => void;
 }) {
   const { resolved } = useTheme();
   const t = useT();
@@ -361,7 +367,8 @@ function GraphCanvas({
   const [edgeMode, setEdgeMode] = useState<"all" | "strong" | "selected">(
     "all",
   );
-  const closeEdgeDetails = () => onInspectEdge(null);
+  const [relationship, setRelationship] = useState<GraphRelationship | null>(null);
+  const closeEdgeDetails = () => setRelationship(null);
   const inspectedEdge = relationship?.id || "";
   const labelModeRef = useRef(labelMode);
   const applyVisuals = useRef(() => {});
@@ -421,35 +428,28 @@ function GraphCanvas({
       selectCallback.current(event.target.id());
     });
     instance.on("tap", "edge", (event) => {
-      const edge = event.target;
-      onInspectEdge({
-        id: edge.id(),
-        source: String(edge.source().data("fullTitle")),
-        target: String(edge.target().data("fullTitle")),
-        type: String(edge.data("label")),
-        weight: Number(edge.data("weight")),
-      });
+      setRelationship(describeEdge(event.target));
     });
     instance.on("tap", (event) => {
       if (event.target === instance) closeEdgeDetails();
     });
     // Drag gestures drive the simulation: the grabbed node is pinned, the
     // forces stay hot while dragging, and the network rebounds on release.
-    let draggingNode = false;
+    let draggingNode: NodeSingular | null = null;
     instance.on("grab", "node", (event) => sim.onGrab(event.target.id()));
     instance.on("drag", "node", (event) => {
-      draggingNode = true;
+      draggingNode = event.target;
       sim.onDrag(event.target.id());
     });
     instance.on("free", "node", (event) => {
-      draggingNode = false;
+      draggingNode = null;
       sim.onFree(event.target.id());
     });
     // Cytoscape blocks wheel zooming during drag gestures; the companion
     // listener keeps zooming alive there, anchored at the cursor.
     const detachWheel = attachDragWheelZoom(instance, container.current, {
       wheelSensitivity: GRAPH_WHEEL_SENSITIVITY,
-      isDragging: () => draggingNode,
+      isDragging: () => !!draggingNode && !draggingNode.removed(),
     });
     // Semantic zoom: label tiers follow the zoom level, important nodes first.
     // Throttled trailing-edge so continuous wheel zooming stays cheap and no
@@ -603,7 +603,12 @@ function GraphCanvas({
   const firstSync = useRef(true);
   useEffect(() => {
     physics.current?.sync(graphElements(data, tRef.current("state.untitled")));
-    closeEdgeDetails();
+    if (inspectedEdge) {
+      const edge = graph.current?.getElementById(inspectedEdge);
+      setRelationship(
+        edge?.nonempty() && edge.isEdge() ? describeEdge(edge) : null,
+      );
+    }
     // Newcomers need the current label/zoom tier applied.
     applyVisuals.current();
     // Frame the initial layout once it settles (the seeded cluster expands
@@ -653,13 +658,15 @@ function GraphCanvas({
   useEffect(() => {
     const instance = graph.current;
     if (!instance) return;
-    closeEdgeDetails();
     instance.nodes().unselect();
     if (selected) instance.getElementById(selected).select();
     // Clicking a node highlights its one-hop neighborhood (§3 mode A).
     emphasisState.current.selected = selected;
     applyEmphasis.current();
   }, [selected, data]);
+  useEffect(() => {
+    closeEdgeDetails();
+  }, [selected]);
   // Local focus mode (§3 mode B): tighten springs, keep neighborhood labels
   // on, and emphasize the display-layer two-hop set when expanded. Only
   // classes and physics parameters change — the instance and viewport stay.
@@ -810,7 +817,6 @@ export function GraphView({ meta, refresh }: { meta: Meta; refresh: number }) {
   const { route, navigate } = useRouter();
   const t = useT();
   const locateRef = useRef<((id: string) => void) | null>(null);
-  const [relationship, setRelationship] = useState<GraphRelationship | null>(null);
   const params = filtersOnly(route.search);
   const routeParams = new URLSearchParams(route.search);
   const focus = routeParams.get("focus") || "";
@@ -848,7 +854,12 @@ export function GraphView({ meta, refresh }: { meta: Meta; refresh: number }) {
   const onViewMode = (mode: "global" | "focus" | "focus2") => {
     setTwoHopFocus(mode === "focus2");
     if (mode === "focus" && selectedID) update("focus", selectedID);
-    else if (focus) update("focus", "");
+    else if (focus && mode === "focus2" && selectedID) {
+      // The one-hop URL may use focus as its only selection.
+      routeParams.delete("focus");
+      routeParams.set("selected", selectedID);
+      navigate(routeURL(route.store, "graph", routeParams.toString()));
+    } else if (focus) update("focus", "");
   };
   return (
     <>
@@ -911,8 +922,6 @@ export function GraphView({ meta, refresh }: { meta: Meta; refresh: number }) {
                     canFocus={!!selectedID}
                     onViewMode={onViewMode}
                     locateRef={locateRef}
-                    relationship={relationship}
-                    onInspectEdge={setRelationship}
                   />
                   {selected && (
                     <GraphPreview

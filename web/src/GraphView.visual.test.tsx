@@ -823,3 +823,45 @@ it("keeps a released node and viewport across selection, theme, and language cha
   expect(h.position().x).toBeCloseTo(drop.x, 6);
   expect(h.position().y).toBeCloseTo(drop.y, 6);
 }, 30000);
+
+it("keeps the selected memory when widening one-hop focus to two hops", async () => {
+  await renderGraph();
+  fireEvent.click(screen.getByRole("button", { name: /Memory h/ }));
+  fireEvent.change(screen.getByLabelText("View mode"), {
+    target: { value: "focus" },
+  });
+  await waitFor(() => expect(screen.getByLabelText("View mode")).toHaveValue("focus"));
+  fireEvent.change(screen.getByLabelText("View mode"), {
+    target: { value: "focus2" },
+  });
+  await waitFor(() => expect(screen.getByLabelText("View mode")).toHaveValue("focus2"));
+  const params = new URLSearchParams(window.location.search);
+  expect(params.get("selected")).toBe("h");
+  expect(params.has("focus")).toBe(false);
+  expect(screen.getByRole("heading", { name: "Memory h" })).toBeVisible();
+  const canvas = document.querySelector(".graph-canvas") as unknown as {
+    _cyreg: { cy: Core };
+  };
+  expect(canvas._cyreg.cy.getElementById("x").hasClass("focus-set")).toBe(true);
+});
+
+it("preserves inspected relationships on refresh and clears removed edges", async () => {
+  const { cy } = await renderGraph();
+  await act(async () => { edgeBetween(cy, "h", "m").emit("tap"); });
+  const refresh = async () => {
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  };
+  await refresh();
+  expect(screen.getByLabelText("Relationship details")).toHaveTextContent("Weight 0.8");
+  const respond = (next: typeof edges) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      nodes, edges: next, total: nodes.length, truncated: false, updated_at: "",
+    })));
+  };
+  respond([{ ...edges[0], weight: 0.6 }, ...edges.slice(1)]);
+  await refresh();
+  expect(screen.getByLabelText("Relationship details")).toHaveTextContent("Weight 0.6");
+  respond(edges.slice(1));
+  await refresh();
+  expect(screen.queryByLabelText("Relationship details")).toBeNull();
+});

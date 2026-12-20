@@ -559,3 +559,16 @@ describe("wheel zoom during drag gestures", () => {
     detach();
   });
 });
+
+it("cools down when a refresh removes the last node being dragged", () => {
+  const { cy, physics } = createHarness();
+  const fit = vi.spyOn(cy, "fit");
+  physics.sync({ nodes: [node("a"), node("b")], edges: [] });
+  physics.onGrab("a");
+  physics.onDrag("a");
+  physics.sync({ nodes: [node("b")], edges: [] });
+  physics.onFree("a");
+  physics.settleFit();
+  vi.advanceTimersByTime(6000);
+  expect(fit).toHaveBeenCalledTimes(1);
+});

@@ -269,7 +269,8 @@ export function createGraphPhysics(cy: Core): GraphPhysics {
         if (!wantNodes.has(id)) {
           entry.ele.remove();
           nodes.delete(id);
-          dragIDs.delete(id);
+          // A removed node may never fire a free event.
+          if (dragIDs.delete(id) && dragIDs.size === 0) simulation.alphaTarget(0);
           changed = true;
         }
       }
