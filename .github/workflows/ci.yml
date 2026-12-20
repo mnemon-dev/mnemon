@@ -83,7 +83,7 @@ jobs:
           go build -o mnemon-horizon.exe ./cmd/mnemon-horizon
 
       - name: Test Windows command and storage boundaries
-        run: go test ./cmd ./cmd/memory ./cmd/mnemon-index ./cmd/horizon ./internal/memory/store ./pkg/index -count=1
+        run: go test ./cmd ./cmd/memory ./cmd/mnemon-index ./cmd/horizon ./internal/memory/store ./pkg/internal/... ./pkg/index -count=1
 
       - name: Test Windows PowerShell hook assets
         run: go test ./internal/memory/setup/assets -run '^TestZCodePrimeHookPowerShell' -count=1

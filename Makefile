@@ -20,6 +20,7 @@ DETERMINISTIC_PKGS := \
 	./cmd/mnemon-index \
 	./cmd/memory \
 	./pkg/sessioninput \
+	./pkg/internal/... \
 	./pkg/index \
 	./internal/horizon/... \
 	./internal/localrpc \

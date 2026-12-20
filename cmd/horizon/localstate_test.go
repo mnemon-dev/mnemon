@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -140,7 +141,11 @@ func TestUnit3CLILocalJournalRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat %s: %v", jPath, err)
 	}
-	if jInfo.Mode().Perm() != 0o600 {
+	if !jInfo.Mode().IsRegular() {
+		t.Fatalf("unexpected journal type: %v", jInfo.Mode())
+	}
+	// Windows exposes the read-only attribute through FileMode, not POSIX permissions.
+	if runtime.GOOS != "windows" && jInfo.Mode().Perm() != 0o600 {
 		t.Fatalf("journal permissions = %v, want 0600", jInfo.Mode().Perm())
 	}
 	jBytes, _ := os.ReadFile(jPath)

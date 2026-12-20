@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/mnemon-dev/mnemon/pkg/internal/fileidentity"
 	"github.com/mnemon-dev/mnemon/pkg/sessioninput"
 	sqlite "modernc.org/sqlite"
 )
@@ -235,10 +235,7 @@ func resolveStorePath(path string) (string, error) {
 }
 
 func sqliteURI(path, rawQuery string) string {
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: rawQuery}).String()
+	return fileidentity.URI(path, rawQuery)
 }
 
 func Open(path string) (*Store, error) {

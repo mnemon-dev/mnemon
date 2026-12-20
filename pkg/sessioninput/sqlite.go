@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/klauspost/compress/zstd"
+	"github.com/mnemon-dev/mnemon/pkg/internal/fileidentity"
 	"google.golang.org/protobuf/encoding/protowire"
 	_ "modernc.org/sqlite"
 )
@@ -28,13 +29,11 @@ func (s *scan) database() error {
 		return err
 	}
 	defer input.close()
-	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(input.path)}
 	params := url.Values{"mode": {"ro"}, "_pragma": {"query_only(1)", "trusted_schema(0)", "busy_timeout(3000)"}}
 	if input.immutable {
 		params.Set("immutable", "1")
 	}
-	uri.RawQuery = params.Encode()
-	db, err := sql.Open("sqlite", uri.String())
+	db, err := sql.Open("sqlite", fileidentity.URI(input.path, params.Encode()))
 	if err != nil {
 		return err
 	}

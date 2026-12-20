@@ -31,3 +31,26 @@ func TestIndexIdentityAcrossAppendAndRotation(t *testing.T) {
 		t.Fatalf("replacement identity %d, original %d", id, first)
 	}
 }
+
+func TestIndexPathRoundTrip(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "用户 #1 100%.db")
+	store, err := Open(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(name); err != nil || info.Size() == 0 {
+		t.Fatalf("index file missing or empty: %v", err)
+	}
+	reader, err := OpenReadOnly(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	var n int
+	if err := reader.db.QueryRow("SELECT COUNT(*) FROM idx_sessions").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("unexpected session count %d, error %v", n, err)
+	}
+}

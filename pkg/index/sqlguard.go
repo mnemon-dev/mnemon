@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,9 +45,23 @@ var (
 
 const cwdCacheTTL = int64(250 * time.Millisecond)
 
+func importedPOSIXPath(p string) bool {
+	return filepath.Separator != '/' && strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//")
+}
+
+func cleanScopePath(p string) string {
+	if importedPOSIXPath(p) {
+		return path.Clean(p)
+	}
+	return filepath.Clean(p)
+}
+
 func computeCanonicalCWD(p string) string {
 	if p = strings.TrimSpace(p); p == "" {
 		return ""
+	}
+	if importedPOSIXPath(p) {
+		return path.Clean(p)
 	}
 	if !filepath.IsAbs(p) {
 		if abs, err := filepath.Abs(p); err == nil {
@@ -106,13 +121,13 @@ func CanonicalCWD(p string) string {
 }
 
 func computeCWDVariantsWithCanon(p, canon string) []string {
-	cleaned := strings.TrimRight(filepath.Clean(strings.TrimSpace(p)), "/")
+	cleaned := strings.TrimRight(cleanScopePath(strings.TrimSpace(p)), "/")
 	if cleaned == "" || cleaned == "." {
 		return nil
 	}
 	var out []string
 	add := func(v string) {
-		if v = strings.TrimRight(filepath.Clean(v), "/"); v != "" && !slices.Contains(out, v) {
+		if v = strings.TrimRight(cleanScopePath(v), "/"); v != "" && !slices.Contains(out, v) {
 			out = append(out, v)
 		}
 	}

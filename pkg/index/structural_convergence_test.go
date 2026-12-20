@@ -2,6 +2,7 @@ package index
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,7 +44,7 @@ func TestStructuralIncrementalJSONLPartialLineOrdinalAndRetraction(t *testing.T)
 		t.Fatalf("mkdir sess: %v", err)
 	}
 	jsonlPath := filepath.Join(sessDir, "rollout-inc.jsonl")
-	line1 := `{"timestamp":"2026-12-06T09:00:00Z","type":"session_meta","payload":{"id":"s-inc-1","cwd":"` + ws + `"}}` + "\n"
+	line1 := fmt.Sprintf(`{"timestamp":"2026-12-06T09:00:00Z","type":"session_meta","payload":{"id":"s-inc-1","cwd":%q}}`, ws) + "\n"
 	line2 := `{"timestamp":"2026-12-06T09:01:00Z","type":"response_item","payload":{"type":"message","role":"user","id":"m1","content":[{"type":"input_text","text":"FIRST_LINE_MSG"}]}}` + "\n"
 	line3 := `{"timestamp":"2026-12-06T09:02:00Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"m2","content":[{"type":"output_text","text":"SECOND_LINE_MSG"}]}}` + "\n"
 	halfLine4 := `{"timestamp":"2026-12-06T09:03:00Z","type":"response_item","payload":{"type":"message","role":"user","id":"m3","content":[{"type":"input_text","text":"THIRD_HALF_`

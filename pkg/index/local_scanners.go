@@ -20,7 +20,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,6 +31,8 @@ import (
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/mnemon-dev/mnemon/pkg/internal/fileidentity"
 )
 
 type ContentScanner interface {
@@ -57,10 +58,7 @@ func filePathToURI(path string) string {
 			return p
 		}
 	}
-	if abs, err := filepath.Abs(p); err == nil {
-		p = abs
-	}
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String()
+	return fileidentity.URI(p, "")
 }
 
 func detectLocalMIME(path string) string {
@@ -1683,11 +1681,11 @@ func (s *Store) SyncSQLiteROStore(ctx context.Context, rs RouteStore) (IngestRes
 		extDB.SetMaxOpenConns(1)
 		return extractSQLiteROMemorySections(ctx, extDB, dbPath, rs.Config)
 	}
-	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(1500)&_pragma=query_only(ON)", dbPath)
+	dsn := sqliteURI(dbPath, "mode=ro&_pragma=busy_timeout(1500)&_pragma=query_only(ON)")
 	preset, sections, err := openAndExtract(dsn)
 	if err != nil {
 		if _, walErr := os.Stat(dbPath + "-wal"); os.IsNotExist(walErr) {
-			immDSN := fmt.Sprintf("file:%s?mode=ro&immutable=1&_pragma=query_only(ON)", dbPath)
+			immDSN := sqliteURI(dbPath, "mode=ro&immutable=1&_pragma=query_only(ON)")
 			if p2, s2, e2 := openAndExtract(immDSN); e2 == nil {
 				preset, sections, err = p2, s2, nil
 			}

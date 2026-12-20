@@ -40,7 +40,11 @@ func (f WorkspaceFilter) key() string {
 }
 
 func underRoot(column, root string) string {
-	prefix := strings.TrimRight(root, string(filepath.Separator)) + string(filepath.Separator)
+	sep := string(filepath.Separator)
+	if importedPOSIXPath(root) {
+		sep = "/"
+	}
+	prefix := strings.TrimRight(root, sep) + sep
 	return fmt.Sprintf("instr(%s,%s)=1", column, sqlInList([]string{prefix}))
 }
 
@@ -48,7 +52,7 @@ func (f WorkspaceFilter) predicate(cwd, docPath string) string {
 	match := func(roots []string) string {
 		var parts, keys []string
 		for _, root := range roots {
-			if !filepath.IsAbs(root) {
+			if !filepath.IsAbs(root) && !importedPOSIXPath(root) {
 				continue
 			}
 			for _, path := range cwdVariants(root) {

@@ -84,6 +84,7 @@ func startMockLocalLLM(t *testing.T) *httptest.Server {
 func TestServerlessZeroConfigPrimitivesAndLexicalSearch(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
+	t.Setenv("USERPROFILE", fakeHome)
 	t.Setenv("MNEMON_HORIZON_DATA_ROOT", "")
 	t.Setenv("MNEMON_HORIZON_CONFIG", "")
 	t.Setenv("MNEMON_HORIZON_URL", "")
@@ -168,6 +169,7 @@ func TestServerlessFullConsolidateAndSearch(t *testing.T) {
 	fakeHome := t.TempDir()
 	dataRoot := filepath.Join(t.TempDir(), "shared-horizon-data")
 	t.Setenv("HOME", fakeHome)
+	t.Setenv("USERPROFILE", fakeHome)
 	t.Setenv("MNEMON_HORIZON_DATA_ROOT", dataRoot)
 	t.Setenv("MNEMON_HORIZON_CONFIG", "")
 	t.Setenv("MNEMON_HORIZON_URL", "")

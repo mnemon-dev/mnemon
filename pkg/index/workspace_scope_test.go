@@ -235,3 +235,28 @@ func TestScopedEvidenceRetainsDuplicateSource(t *testing.T) {
 	scope = Scope{SessionUIDs: []string{"s1"}}
 	check("")
 }
+
+func TestImportedPOSIXWorkspaceScope(t *testing.T) {
+	if got := CanonicalCWD("/work/team/../project"); got != "/work/project" {
+		t.Fatalf("imported workspace acquired a local prefix: %q", got)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	filter := WorkspaceFilter{Include: []string{"/work/project"}, Exclude: []string{"/work/project/private"}}
+	predicate := filter.predicate("cwd", "")
+	for cwd, want := range map[string]bool{
+		"/work/project":               true,
+		"/work/project/child":         true,
+		"/work/project/private/child": false,
+		"/work/project-other":         false,
+		`D:\work\project`:             false,
+	} {
+		var match bool
+		if err := db.QueryRow("SELECT "+predicate+" FROM (SELECT ? AS cwd)", cwd).Scan(&match); err != nil || match != want {
+			t.Fatalf("scope for %q = %v, want %v (%v)", cwd, match, want, err)
+		}
+	}
+}
