@@ -688,7 +688,7 @@ func upsertFileTx(ctx context.Context, tx *sql.Tx, fc FileCheckpoint, now string
 func commitSessionTx(ctx context.Context, tx *sql.Tx, sess SessionInput, fileID int64, fullScan bool, now string, globalSeq, sinceMerge *int64, stats *CommitStats, cwdSet map[string]bool) error {
 	cwd := sess.CWD
 	if cwd != "" {
-		cwd = filepath.Clean(cwd)
+		cwd = fileidentity.CleanWorkspace(cwd)
 	}
 	projectName := sess.ProjectName
 	if projectName == "" && cwd != "" {

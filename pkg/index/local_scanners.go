@@ -516,6 +516,27 @@ func oldPDFDecoder(meta string) bool {
 	return json.Unmarshal([]byte(meta), &src) != nil || src.TextVersion < pdfTextVersion
 }
 
+func decodePDFText(ctx context.Context, raw []byte) ([]byte, error) {
+	if runtime.GOOS != "windows" {
+		cmd := exec.CommandContext(ctx, "pdftotext", "-enc", "UTF-8", "-", "-")
+		cmd.Stdin = bytes.NewReader(raw)
+		return cmd.Output()
+	}
+	dir, err := os.MkdirTemp("", "mnemon-pdf-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	src, dst := filepath.Join(dir, "input.pdf"), filepath.Join(dir, "output.txt")
+	if err := os.WriteFile(src, raw, 0600); err != nil {
+		return nil, err
+	}
+	if err := exec.CommandContext(ctx, "pdftotext", "-enc", "UTF-8", src, dst).Run(); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(dst)
+}
+
 func localPDFPages(ctx context.Context, raw []byte) []string {
 	if bytes.Contains(raw, []byte("/ToUnicode")) || bytes.Contains(raw, []byte("/Identity-H")) || bytes.Contains(raw, []byte("/Identity-V")) {
 		if runtime.GOOS == "darwin" {
@@ -523,12 +544,11 @@ func localPDFPages(ctx context.Context, raw []byte) []string {
 		}
 		tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(tctx, "pdftotext", "-enc", "UTF-8", "-", "-")
-		cmd.Stdin = bytes.NewReader(raw)
-		if text, err := cmd.Output(); err == nil {
-			return strings.Split(string(text), "\f")
+		text, err := decodePDFText(tctx, raw)
+		if err != nil {
+			return nil
 		}
-		return nil
+		return strings.Split(strings.TrimPrefix(string(text), "\ufeff"), "\f")
 	}
 	pages := extractPDFPagesPureGo(raw)
 	if runtime.GOOS == "darwin" && localOCRFallbackEnabled() && !slices.ContainsFunc(pages, func(p string) bool { return len(strings.TrimSpace(p)) >= 6 }) {

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mnemon-dev/mnemon/pkg/internal/fileidentity"
 )
 
 const defaultMaxIndexMessageBytes = 2 << 20
@@ -465,7 +467,7 @@ func harvestMetadata(t *transcript, o obj) {
 	}
 	if t.cwd == "" {
 		if c := str(o, "cwd", "payload.cwd", "data.cwd", "session.cwd", "working_directory", "workingDirectory", "workspace", "projectPath", "metadata.cwd"); c != "" {
-			t.cwd = filepath.Clean(c)
+			t.cwd = fileidentity.CleanWorkspace(c)
 		}
 	}
 	if t.projectName == "" {

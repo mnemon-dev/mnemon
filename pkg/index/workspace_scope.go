@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mnemon-dev/mnemon/pkg/internal/fileidentity"
 )
 
 type WorkspaceFilter struct {
@@ -41,7 +43,7 @@ func (f WorkspaceFilter) key() string {
 
 func underRoot(column, root string) string {
 	sep := string(filepath.Separator)
-	if importedPOSIXPath(root) {
+	if fileidentity.ImportedPOSIX(root) {
 		sep = "/"
 	}
 	prefix := strings.TrimRight(root, sep) + sep
@@ -52,7 +54,7 @@ func (f WorkspaceFilter) predicate(cwd, docPath string) string {
 	match := func(roots []string) string {
 		var parts, keys []string
 		for _, root := range roots {
-			if !filepath.IsAbs(root) && !importedPOSIXPath(root) {
+			if !filepath.IsAbs(root) && !fileidentity.ImportedPOSIX(root) {
 				continue
 			}
 			for _, path := range cwdVariants(root) {
