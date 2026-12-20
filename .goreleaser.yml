@@ -91,11 +91,11 @@ archives:
       - src: docs/index-README.md
         dst: README.md
       - &engine_guides
-        src: docs/{index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
+        src: docs/{COMPATIBILITY,index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
         dst: .
         strip_parent: true
       - &engine_guides_zh
-        src: docs/zh/{index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
+        src: docs/zh/{COMPATIBILITY,index-README,horizon-README,horizon-v1-abi,horizon-session-import,HORIZON_UPGRADING}.md
         dst: zh
         strip_parent: true
       - CHANGELOG.md
@@ -222,4 +222,6 @@ release:
   prerelease: auto
   name_template: "v{{.Version}}"
   header: |
-    v{{.Version}} ships classic `mnemon` Memory, standalone `mnemon-index` session & document index database, and standalone `mnemon-horizon` structured memory database.
+    Mnemon v{{.Version}} ships three independent tools for agent memory. Choose `mnemon` for persistent memory, `mnemon-index` for local search, or `mnemon-horizon` for structured memory with source references.
+
+    Mnemon v{{.Version}} 提供三个可独立使用的 Agent 记忆工具。用 `mnemon` 保存跨会话记忆，用 `mnemon-index` 检索本地资料，用 `mnemon-horizon` 组织可追溯原文的结构化记忆。

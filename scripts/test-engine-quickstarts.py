@@ -12,18 +12,21 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
     "index-README.md", "horizon-README.md", "horizon-session-import.md",
-    "horizon-v1-abi.md", "HORIZON_UPGRADING.md",
+    "horizon-v1-abi.md", "HORIZON_UPGRADING.md", "COMPATIBILITY.md",
 )
 
 
 def check_translations(docs):
     for name in GUIDES:
+        terms = []
         for path, alternate in ((docs / name, f"zh/{name}"), (docs / "zh" / name, f"../{name}")):
             text = path.read_text(encoding="utf-8")
             assert f"]({alternate})" in text, f"Missing language link in {path}"
+            terms.append(set(re.findall(r"(?<!`)`([^`\n]+)`(?!`)", text)))
             for link in re.findall(r"\]\(([^)]+\.md)\)", text):
                 if not link.startswith("https://"):
                     assert (path.parent / link).is_file(), f"Broken link in {path}: {link}"
+        assert terms[0] == terms[1], f"Inline code differs in {name}: {terms[0] ^ terms[1]}"
 
     def api_examples(path):
         source = (path / "horizon-v1-abi.md").read_text(encoding="utf-8")

@@ -4,6 +4,8 @@
 
 Index local agent sessions and Markdown directories in SQLite (`index.db`), search with FTS5 and trigrams, and resolve matches to their original text. These operations run locally without model calls. The standalone binary is distributed as `mnemon-index_<version>_<os>_<arch>` and via the `mnemon-dev/tap/mnemon-index` Homebrew cask.
 
+Run `mnemon-index --version` to check the installed build. See [1.x compatibility](COMPATIBILITY.md) for the public CLI, SQL views and Go packages.
+
 ## Quickstart
 
 Run this Bash example from the directory containing `mnemon-index`. It creates a sample session and an isolated index in a temporary directory. The explicit `--home` keeps the scan within the example.

@@ -13,9 +13,9 @@ Common commands:
 
 ```bash
 make deps
-make build
+make build-all         # mnemon, mnemon-index and mnemon-horizon
 make test              # deterministic CI suite
-make test-integration  # optional E2E/process/Docker suite
+make test-integration  # CLI end-to-end tests, full Go suite and race checks
 make install
 ```
 
@@ -104,9 +104,9 @@ server is not on a trusted local network.
 ## Release Deployment
 
 Tagged releases are handled through `.github/workflows/release.yml`. GoReleaser
-publishes the native GitHub artifacts and Homebrew cask first. A dependent job
-then stages those exact binaries as npm artifacts, verifies the host launcher,
-and publishes the canonical `@mnemon-dev/mnemon` package.
+publishes separate archives and Homebrew casks for `mnemon`, `mnemon-index`
+and `mnemon-horizon`. The npm job stages only the six native `mnemon` binaries,
+verifies the host launcher and publishes `@mnemon-dev/mnemon`.
 
 Long-lived repository secret:
 
@@ -128,8 +128,8 @@ for token-free trusted publishing. npm automatically binds each publish to the
 workflow and records provenance; `--provenance` also covers the one-time token
 bootstrap release.
 
-One tag is the only version source. For `v0.3.0`, the workflow publishes six
-platform versions such as `0.3.0-darwin-arm64`, then publishes the `0.3.0` CLI
+One tag is the only version source. For `v1.0.0`, the workflow publishes six
+platform versions such as `1.0.0-darwin-arm64`, then publishes the `1.0.0` CLI
 meta-package last. The meta-package pins each platform version through npm
 aliases. Stable tags advance `latest`; prerelease tags advance `next`. Publishing
 the meta-package last prevents npm users from observing an incomplete release.

@@ -7,15 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Added
 
-- Standalone `mnemon-index` database binary (`mnemon-index_<version>_<os>_<arch>`, Homebrew cask `mnemon-dev/tap/mnemon-index`) and public `pkg/sessioninput` & `pkg/index` Go packages:
-  - Pure-Go (`CGO_ENABLED=0`) SQLite FTS5 + trigram full-text index (`index.db`) across 88+ coding-agent session formats and local Markdown/document directories, extracting user turns and assistant final replies while stripping host-injected context envelopes and preserving rollout lineage.
-  - Byte-accurate source resolution (`resolve`), incremental/watch directory sync (`sync`), SHA-based file move tracking, and `sqlguard`-enforced read-only SQL querying (`query`).
-- Standalone `mnemon-horizon` database binary (`mnemon-horizon_<version>_<os>_<arch>`, Homebrew cask `mnemon-dev/tap/mnemon-horizon`):
-  - Unified SQLite (`horizon.db`) evidence-witnessed structured memory graph organizing versioned `Source` records into `Event`, `Fact`, `Directive`, `Thread`, and `View` projections with deterministic timeline identities.
-  - Serverless local CLI (`--local`) with pre-flight operation journaling and `/v1/*` HTTP service mode (`full` and `lite`), including built-in consolidation (`E`), citation resolution, evidence-based `View` composition, and witness-verified declarative `/v1/maintain` transactions.
-  - Strict compile-time package isolation across `mnemon`, `mnemon-index`, and `mnemon-horizon` (`TestArchIsolation`), keeping classic Memory on `mnemon.db` without automatic migration.
+- **Index** (`mnemon-index`) searches local sessions and documents with full-text search or read-only SQL. Use `resolve` to verify the source text. The public Go packages are `pkg/sessioninput` and `pkg/index`.
+- **Horizon** (`mnemon-horizon`) organizes records into events, facts, directives, threads and Views with source references. Use the local CLI or the HTTP v1 API.
+- Each tool ships in separate macOS, Linux and Windows archives with English and Chinese guides. Homebrew provides a cask for each. The npm package continues to install the classic Memory CLI.
+
+### Compatibility
+
+Memory keeps existing `mnemon.db` stores. Updating from 0.2.17 requires no data conversion. Index and Horizon use their own databases. See [1.x compatibility](https://github.com/mnemon-dev/mnemon/blob/v1.0.0/docs/COMPATIBILITY.md) and [中文说明](https://github.com/mnemon-dev/mnemon/blob/v1.0.0/docs/zh/COMPATIBILITY.md).
+
+### Breaking changes
+
+- Removed the preview commands `mnemon agency`, `mnemon memory-agent` (including `aml-*`), `mnemon records` and `mnemon serve`. The experimental `mnemond` code has also been retired.
+
+## [0.2.8–0.2.17]
+
+### Added
+
 - `mnemon setup --target alma` installs a skill, a `mem` shim, and one
   `app.ready` hook into `~/.config/alma/`. Alma does not inject hook stdout into
   the model context, so the integration does not use the lifecycle-hook shape:
@@ -52,10 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   directory and the legacy `~/.mavis/` directory migrated by current releases.
 - `mnemon setup --eject --target minimax-code` removes only the Mnemon skill
   while preserving other MiniMax Code skills.
-
-### Removed
-
-- Retired the experimental `mnemon agency` / `mnemond` preview commands and temporary `mnemon memory-agent` / `aml-*` / `records` / `serve` subcommands in favor of the standalone `mnemon-index` and `mnemon-horizon` database binaries.
 
 ### Tests
 
@@ -388,7 +395,9 @@ Initial public release.
 - Release pipeline: GoReleaser, GitHub Actions, Homebrew tap
 - Comprehensive documentation with Chinese translations
 
-[Unreleased]: https://github.com/mnemon-dev/mnemon/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/mnemon-dev/mnemon/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mnemon-dev/mnemon/compare/v0.2.17...v1.0.0
+[0.2.8–0.2.17]: https://github.com/mnemon-dev/mnemon/compare/v0.2.7...v0.2.17
 [0.1.15]: https://github.com/mnemon-dev/mnemon/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/mnemon-dev/mnemon/compare/v0.1.13...v0.1.14
 [0.1.11]: https://github.com/mnemon-dev/mnemon/compare/v0.1.10...v0.1.11

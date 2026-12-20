@@ -17,7 +17,7 @@
   <a href="../../LICENSE"><img alt="许可证：Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" /></a>
 </p>
 
-<p align="center"><strong>LLM 智能体的持久记忆系统</strong> — LLM 监督式、钩子集成、四图架构。</p>
+<p align="center"><strong>面向 AI Agent 的记忆基础设施</strong></p>
 
 <p align="center">
   <a href="https://agentmemoryleaderboard.ai/results/cycle-2/#industry-textual">
@@ -27,9 +27,15 @@
 
 ---
 
-LLM 智能体在会话之间会遗忘一切。上下文压缩丢失关键决策，跨会话知识消失，长对话将早期信息推出窗口。
+Mnemon 让 Agent 在新会话中记住之前的决定，找到当时的讨论，并追踪决定如何变化。三个工具可以独立使用，按需选择即可。
 
-Mnemon 为 Agent 提供跨会话记忆，使用四种关系组织知识，支持按意图检索、重要度衰减和自动去重。经典 `mnemon` 命令行工具无需 API 密钥。需要单独索引或整理会话时，可选择 [Mnemon Index](index-README.md) 和 [Mnemon Horizon](horizon-README.md)。
+| 工具 | 用途 |
+|---|---|
+| [Memory](USAGE.md) · `mnemon` | 跨会话保存、关联和召回知识，在本地浏览器中查看记忆图谱。 |
+| [Index](index-README.md) · `mnemon-index` | 通过全文检索或只读 SQL 查询本地会话与文档，回读原文并校验结果。 |
+| [Horizon](horizon-README.md) · `mnemon-horizon` | 将带版本的记录组织成可追溯原文的事件、事实、脉络和 View。支持本地命令行和 HTTP API。 |
+
+**从 0.2.17 更新 Memory** 可以直接沿用现有的 `mnemon.db`，无需迁移。详见 [1.x 兼容性与已移除的预览命令](COMPATIBILITY.md)。
 
 > **Claude Max / Pro 订阅用户？** Mnemon 完全通过你现有的订阅运作——不需要额外的 API 密钥。你的 LLM 订阅*本身*就是智能层。两条命令即可完成。
 
@@ -62,11 +68,24 @@ Mnemon 同时填补了协议栈中的空白。MCP 标准化了 LLM 如何发现�
 
 详见 [设计与架构](DESIGN.md)。
 
+## Web 知识工作区
+
+在本机运行以下命令，然后用浏览器打开工作区。
+
+```sh
+mnemon web
+# 打开 http://127.0.0.1:8484
+```
+
+你可以搜索记忆库、阅读单条记忆、浏览关系图谱和实体，并查看操作记录。通过侧栏切换记忆库时，Agent 仍可使用现有命令写入。浏览不会修改记忆内容、访问次数、保留权重或命令行当前选用的记忆库。
+
+使用 `mnemon web --store <name> --port 8485` 指定初始记忆库和端口。网页资源随 Mnemon 一起安装。用法、实时读取和前端开发说明见 [Web 工作区指南（英文）](../development/web-workspace.md)。
+
 ## 快速开始
 
 ### 安装
 
-**npm**（推荐；macOS / Linux / Windows，需要 Node.js 22+）：
+**通过 npm 安装 Memory**（推荐，支持 macOS、Linux 和 Windows，需要 Node.js 22+）
 
 ```bash
 npm install --global @mnemon-dev/mnemon
@@ -78,8 +97,7 @@ npm install --global @mnemon-dev/mnemon
 mnemon update
 ```
 
-npm 包会按宿主操作系统和 CPU 安装对应的原生 Go 可执行文件。Mnemon 引擎
-仍然是单一原生二进制；Node.js 只用于 npm 启动器和包管理。
+npm 包会根据操作系统和 CPU 安装原生 `mnemon` 可执行文件。Node.js 用于启动器和包管理。[Index 和 Horizon](#独立数据库引擎) 可单独安装。
 
 **其他安装方式**：
 
@@ -94,7 +112,7 @@ Homebrew、`go install`、源码构建及其他 Node 包管理器安装的版本
 
 Windows、macOS 与 Linux 均支持完整 Memory 命令。
 
-**从源码构建**（macOS / Linux / Windows）：
+**从源码构建全部三个工具**（macOS / Linux / Windows）
 
 ```bash
 git clone https://github.com/mnemon-dev/mnemon.git && cd mnemon
@@ -114,6 +132,22 @@ mnemon setup
 ```
 
 `mnemon setup` 自动检测 Claude Code，交互式部署技能文件、钩子和行为引导。启动新会话 — 记忆自动运作。
+
+### [Codex](https://github.com/openai/codex)
+
+```bash
+mnemon setup --target codex --yes
+```
+
+安装 Mnemon 技能和提示词文件，并在 `.codex/hooks.json` 中注册 Codex 的 `SessionStart`、`UserPromptSubmit` 和 `Stop` 钩子。
+
+### [Cursor](https://cursor.com/)
+
+```bash
+mnemon setup --target cursor --yes
+```
+
+将 Mnemon 技能、提示词文件和 Cursor 生命周期钩子安装到 `.cursor/`。新会话会收到使用说明和记忆状态，回复后会收到保存长期记忆的提示。
 
 ### [ZCode](https://zcode.z.ai/)
 
@@ -292,6 +326,14 @@ NanoClaw 在 Linux 容器内运行智能体。使用 `/add-mnemon` 技能集成�
 
 技能文件位于 NanoClaw 仓库的 `.claude/skills/add-mnemon/` 目录。
 
+### [Nanobot](https://github.com/HKUDS/nanobot)
+
+```bash
+mnemon setup --target nanobot --global --yes
+```
+
+Nanobot 从全局工作区发现技能。建议使用 `--global` 将技能安装到 `~/.nanobot/workspace/skills/mnemon/SKILL.md`，在不同会话和项目间共享记忆。
+
 ### 卸载
 
 ```bash
@@ -443,8 +485,9 @@ Sub-agent 委派是可选执行策略。当 runtime 支持时，主 agent 可以
 `auto_pruned_ids` 字段返回具体 ID。
 
 嵌入客户端默认使用 Ollama API；当端点以 `/v1` 结尾（或显式设置
-`MNEMON_EMBED_PROTOCOL=openai`）时改用 OpenAI 兼容的 embeddings API。例如，
-可通过以下配置对接 [oMLX](https://omlx.dev) 等本地服务器：
+`MNEMON_EMBED_PROTOCOL=openai`）时改用 OpenAI 兼容的嵌入接口。客户端通常通过
+`models` 路由探测服务。如果服务未提供该路由，客户端会发起一次嵌入请求，
+单独设置 10 秒超时。下面的配置适用于 [oMLX](https://omlx.dev) 等本地服务器。
 
 ```bash
 export MNEMON_EMBED_ENDPOINT=http://127.0.0.1:18000/v1
@@ -453,7 +496,14 @@ export MNEMON_EMBED_API_KEY=sk-... # 无需认证的本地服务器可省略
 mnemon embed --status
 ```
 
-也可在命令上使用 `--data-dir` 或 `--store` 标志覆盖。
+使用 [Voyage AI](https://docs.voyageai.com) 等托管服务时，设置端点、模型和密钥即可。
+
+```bash
+export MNEMON_EMBED_ENDPOINT=https://api.voyageai.com/v1
+export MNEMON_EMBED_MODEL=voyage-3.5
+export MNEMON_EMBED_API_KEY=pa-...
+mnemon embed --status
+```
 
 ## 开发
 
@@ -483,10 +533,11 @@ make help           # 显示所有目标
 | [Mnemon Index](index-README.md)（`index.db`） | 索引本地会话与 Markdown 文档，执行全文检索和只读 SQL，按标识回读原文 | `brew install --cask mnemon-dev/tap/mnemon-index` |
 | [Mnemon Horizon](horizon-README.md)（`horizon.db`） | 保存带版本的记录与原文证据，整理脉络并组合 View。可直接在本地运行，也可启动 HTTP 服务 | `brew install --cask mnemon-dev/tap/mnemon-horizon` |
 
-两个引擎均有独立的 macOS、Linux 和 Windows 发行包。npm 包 `@mnemon-dev/mnemon` 只分发经典 CLI。
+每个工具都提供独立的[发行包](https://github.com/mnemon-dev/mnemon/releases/latest)，支持 macOS、Linux 和 Windows 的 x86-64 与 ARM64 架构。安装后可运行 `mnemon-index --version` 或 `mnemon-horizon --version` 检查相应版本。
 
 ## 文档
 
+- [1.x 兼容性](COMPATIBILITY.md) — 公开接口与相对 0.2.17 的变更
 - [设计与架构](DESIGN.md) — 经典 Memory 引擎架构、核心概念、四图算法与集成设计
 - [Memory 用法与参考](USAGE.md) — 根级 Memory 命令、`triage`、导入、回执与嵌入向量支持
 - [记忆导入指南](IMPORT.md) — 导入历史聊天的 schema 与 LLM 提取提示词

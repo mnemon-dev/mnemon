@@ -17,7 +17,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" /></a>
 </p>
 
-<p align="center"><strong>LLM-supervised persistent memory for AI agents.</strong></p>
+<p align="center"><strong>Memory infrastructure for AI agents</strong></p>
 
 <p align="center">
   <a href="https://agentmemoryleaderboard.ai/results/cycle-2/?lang=en#industry-textual">
@@ -27,9 +27,15 @@
 
 ---
 
-LLM agents forget everything between sessions. Context compaction drops critical decisions, cross-session knowledge vanishes, and long conversations push early information out of the window.
+Mnemon helps agents remember decisions across sessions, find the conversation behind a decision and follow how it changed. Choose the tools you need. Each runs independently.
 
-Mnemon gives your agent persistent, cross-session memory — a four-graph knowledge store with intent-aware recall, importance decay, and automatic deduplication. The `mnemon` memory CLI remains a single local binary with zero API keys and one setup command, while standalone [`mnemon-index`](docs/index-README.md) (`index.db`) and [`mnemon-horizon`](docs/horizon-README.md) (`horizon.db`) ship alongside it as dedicated SQLite database engines for multi-agent session indexing and evidence-witnessed structured memory.
+| Tool | Use it to |
+|---|---|
+| [Memory](docs/USAGE.md) · `mnemon` | Save, link and recall knowledge across sessions. Explore the memory graph in a local web browser. |
+| [Index](docs/index-README.md) · `mnemon-index` | Search local sessions and documents with full-text search or read-only SQL. Verify a result against the original text. |
+| [Horizon](docs/horizon-README.md) · `mnemon-horizon` | Organize versioned records into events, facts, threads and Views with citations. Use the local CLI or HTTP API. |
+
+**Upgrading Memory from 0.2.17?** Keep your existing `mnemon.db`. No migration is required. See [1.x compatibility and removed preview commands](docs/COMPATIBILITY.md).
 
 > **Claude Max / Pro subscriber?** Mnemon works entirely through your existing subscription — no separate API key required. Your LLM subscription *is* the intelligence layer. Two commands and you're done.
 
@@ -85,7 +91,7 @@ live-read behavior, and frontend development.
 
 ### Install
 
-**npm** (recommended; macOS / Linux / Windows, Node.js 22+):
+**Memory via npm** (recommended for macOS, Linux and Windows with Node.js 22+)
 
 ```bash
 npm install --global @mnemon-dev/mnemon
@@ -97,9 +103,7 @@ Upgrade the npm-managed CLI at any time:
 mnemon update
 ```
 
-The npm package installs the matching native Go executable for the host OS and
-CPU. Mnemon's engine remains a single native binary; Node.js is used only by
-the npm launcher and package manager.
+The npm package installs the native `mnemon` binary for your OS and CPU. Node.js runs the launcher and package manager. [Index and Horizon](#standalone-database-engines) are available separately.
 
 **Alternative installers**:
 
@@ -116,7 +120,7 @@ calls are npm-managed.
 
 Windows, macOS, and Linux support the full Memory CLI.
 
-**From source** (macOS / Linux / Windows):
+**Build all three tools from source** (macOS / Linux / Windows)
 
 ```bash
 git clone https://github.com/mnemon-dev/mnemon.git && cd mnemon
@@ -581,10 +585,11 @@ Classic `mnemon` continues to use `mnemon.db` for `remember`, `recall`, `search`
 | [Mnemon Index](docs/index-README.md) (`index.db`) | Index local sessions and Markdown documents, run full-text search and read-only SQL, and resolve results to their source text | `brew install --cask mnemon-dev/tap/mnemon-index` |
 | [Mnemon Horizon](docs/horizon-README.md) (`horizon.db`) | Store versioned records with evidence, organize threads and compose Views. Run locally or as an HTTP service | `brew install --cask mnemon-dev/tap/mnemon-horizon` |
 
-Both engines have separate macOS, Linux and Windows archives. The `@mnemon-dev/mnemon` npm package distributes only the classic CLI.
+Each tool has its own [release archives](https://github.com/mnemon-dev/mnemon/releases/latest) for macOS, Linux and Windows on x86-64 and ARM64. Run `mnemon-index --version` or `mnemon-horizon --version` to check the corresponding installation.
 
 ## Documentation
 
+- [1.x compatibility](docs/COMPATIBILITY.md) — supported interfaces and changes from 0.2.17
 - [Design & Architecture](docs/DESIGN.md) — classic Memory engine architecture, MAGMA four-graph algorithms, and integration design
 - [Memory Usage & Reference](docs/USAGE.md) — root Memory commands, triage, import, receipts, and embedding support
 - [Memory Import Guide](docs/IMPORT.md) — schema and LLM prompt for importing historical chats

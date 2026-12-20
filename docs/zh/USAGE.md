@@ -249,6 +249,7 @@ ENTITY。新增语言忽略成对引号/代码引用中的词语；英/中文引
 mnemon recall '¿Por qué elegimos PostgreSQL?' --intent WHY --verbose
 mnemon recall 'हमने PostgreSQL कब चुना?' --intent WHEN --verbose
 mnemon recall 'Was ist PostgreSQL?' --intent ENTITY --verbose
+mnemon recall 'PostgreSQL index tuning' --intent GENERAL --verbose
 ```
 
 `--intent WHY|WHEN|ENTITY|GENERAL` 与语言无关，优先于自动检测：WHY 为原因、

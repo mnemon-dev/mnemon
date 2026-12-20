@@ -4,6 +4,8 @@
 
 Horizon stores versioned source records and their chunks in SQLite (`horizon.db`). Events, facts, directives, threads and views can be traced back to the stored evidence. The standalone binary is distributed as `mnemon-horizon_<version>_<os>_<arch>` and via the `mnemon-dev/tap/mnemon-horizon` Homebrew cask.
 
+Run `mnemon-horizon --version` to check the installed build. See [1.x compatibility](COMPATIBILITY.md) for the public CLI and HTTP API.
+
 ## Local quickstart
 
 Run this Bash example from the directory containing `mnemon-horizon`. The function uses a temporary home and a clean environment so that the example runs without a server, provider settings or model calls.

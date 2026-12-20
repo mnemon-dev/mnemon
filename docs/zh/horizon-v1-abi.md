@@ -18,7 +18,7 @@
 
 ## 数据面
 
-请求使用 UTF-8 JSON，`Content-Type: application/json`。在 `Authorization` 请求头中传入 `Bearer <token>`。服务主密钥允许指定租户，POST 请求体或 GET 查询参数提供 `userId`。受限令牌绑定租户，只能使用获授权的范围。管理员令牌独立配置。
+请求使用 UTF-8 JSON，设置请求头 `Content-Type: application/json` 和 `Authorization: Bearer <token>`。服务主密钥允许指定租户，POST 请求体或 GET 查询参数提供 `userId`。受限令牌绑定租户，只能使用获授权的范围。管理员令牌独立配置。
 
 | 路由 | 权限 | 主要参数和结果 |
 |---|---|---|

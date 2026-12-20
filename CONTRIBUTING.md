@@ -25,13 +25,12 @@ make build
 
 ```bash
 make test              # Required deterministic CI suite for the Mnemon product
-make test-integration  # Opt-in CLI E2E, timing, race, process, and Docker suite
-make test-live         # Explicit paid Pi/DeepSeek evaluation
+make test-integration  # CLI end-to-end tests, full Go suite and race checks
 ```
 
 `make test` must pass before submitting a PR. Run `make test-integration`
-proportionally when changing CLI E2E behavior or `mnemon agency` process, timing,
-transport, or Docker boundaries; it is intentionally outside regular CI.
+when changing CLI behavior, persistence or concurrency. Check the
+[1.x compatibility policy](docs/COMPATIBILITY.md) for public interfaces.
 
 ## Code Style
 
@@ -62,9 +61,8 @@ imperative form. The CHANGELOG filter excludes `docs:`, `test:`, `ci:`, and
 ## Submitting Changes
 
 1. Fork the repository and create a feature branch from `master`.
-2. Make your changes and run the proportional test level, including
-   `make test-integration` for affected `mnemon agency` boundary behavior.
-3. Update documentation (USAGE.md, DESIGN.md, or README) if your change affects user-facing behavior.
+2. Make your changes and run the relevant tests.
+3. Update the English and Chinese guides together if your change affects user-facing behavior.
 4. For user-facing changes, describe the release-note impact in the PR body. Maintainers update `CHANGELOG.md` during release preparation unless they explicitly ask for a changelog entry in the PR.
 5. Open a pull request against `master`.
 
@@ -73,14 +71,14 @@ imperative form. The CHANGELOG filter excludes `docs:`, `test:`, `ci:`, and
 Releases are fully automated. Maintainers tag and push:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag -a "$VERSION" "$VERIFIED_COMMIT" -m "Mnemon $VERSION"
+git push origin "refs/tags/$VERSION"
 ```
 
-This triggers GitHub Actions → runs tests → builds platform artifacts for the
-single `mnemon` executable via GoReleaser → publishes a GitHub Release →
-updates the Homebrew tap → verifies and publishes the npm platform artifacts →
-publishes `@mnemon-dev/mnemon` last.
+Use a new tag such as `v1.0.0` for `VERSION` and the tested commit on `master` for
+`VERIFIED_COMMIT`. GitHub Actions tests the tag, publishes separate archives and
+Homebrew casks for all three binaries, then verifies and publishes the Memory
+platform packages before `@mnemon-dev/mnemon`. See [release deployment](docs/DEPLOYMENT.md#release-deployment).
 
 ## License
 

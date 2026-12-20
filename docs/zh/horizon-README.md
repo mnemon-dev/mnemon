@@ -4,6 +4,8 @@
 
 Horizon 将带版本的来源记录及其分块保存在 SQLite（`horizon.db`）中。事件、事实、指令、脉络和 View 都能追溯到原文证据。可从 `mnemon-horizon_<version>_<os>_<arch>` 发行包或 Homebrew 的 `mnemon-dev/tap/mnemon-horizon` 安装。
 
+运行 `mnemon-horizon --version` 查看已安装的版本。命令行接口和 HTTP API 的兼容范围见 [1.x 兼容性](COMPATIBILITY.md)。
+
 ## 在本机快速上手
 
 进入 `mnemon-horizon` 所在目录，在 Bash 中运行下列命令。示例使用临时主目录和空白环境，无需启动服务或配置模型，也不会发起模型调用。

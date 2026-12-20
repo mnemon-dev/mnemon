@@ -4,6 +4,8 @@
 
 将本地 Agent 会话和 Markdown 目录编入 SQLite 索引（`index.db`）。可使用 FTS5 和三字符片段（trigram）检索查找内容，并按消息标识回读原文。整个过程在本地完成，无需调用模型。可从 `mnemon-index_<version>_<os>_<arch>` 发行包或 Homebrew 的 `mnemon-dev/tap/mnemon-index` 安装。
 
+运行 `mnemon-index --version` 查看已安装的版本。命令行接口、SQL 视图和 Go 包的兼容范围见 [1.x 兼容性](COMPATIBILITY.md)。
+
 ## 快速上手
 
 进入 `mnemon-index` 所在目录，在 Bash 中运行下列命令。示例在临时目录中创建一份测试会话和独立索引，通过 `--home` 将扫描限制在样本目录内。
