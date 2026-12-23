@@ -18,6 +18,7 @@ Key security boundaries across Mnemon's three local/service database binaries:
   - **SQLite database** — stores local insights in `mnemon.db`, protected by filesystem permissions.
   - **Hook scripts** — lifecycle scripts executed by host LLM CLIs, written with `0755` permissions.
   - **Embedding provider connection** — optional requests send insight or query text to a configured Ollama or OpenAI-compatible server. Use HTTPS whenever `MNEMON_EMBED_ENDPOINT` points outside a trusted local network.
+  - **Entity extraction model connection** — only when `MNEMON_EXTRACT_MODEL` is set, `remember` and `import` send the full text of each memory stored without entities to `MNEMON_EXTRACT_ENDPOINT`. A cloud endpoint therefore receives that text. Use HTTPS to protect content and the `MNEMON_EXTRACT_API_KEY` bearer token.
 - **Standalone `mnemon-index` (`index.db`)**:
   - **Read-only SQL guard (`sqlguard`)** — restricts `mnemon-index query` strictly to read-only `SELECT` / `WITH` queries, rejecting writes, `ATTACH`, `PRAGMA` mutations, filesystem/loadable-extension functions, and connection-URI metadata exposure.
 - **Standalone `mnemon-horizon` (`horizon.db` & `/v1/*` service)**:
