@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -148,26 +150,47 @@ func impatient(p *Provider) {
 	}
 }
 
-// throttleStorm is an endpoint that answers 429, without Retry-After, to
-// every request that arrives within storm of its first, and deepseekReply
-// after it.
-func throttleStorm(t *testing.T, storm time.Duration) *endpoint {
+// endless is a throttleStorm that never passes.
+const endless = math.MaxInt
+
+// throttleStorm is an endpoint that answers 429, without Retry-After, to its
+// first refusals requests, and deepseekReply after them. It counts requests
+// and not time, so that a slow host meets the same storm.
+func throttleStorm(t *testing.T, refusals int) *endpoint {
 	t.Helper()
-	var mu sync.Mutex
-	var first time.Time
-	return newEndpointWith(t, func(_ int, w http.ResponseWriter, _ *http.Request, _ []byte) {
-		mu.Lock()
-		if first.IsZero() {
-			first = time.Now()
-		}
-		within := time.Since(first) < storm
-		mu.Unlock()
-		if within {
+	return newEndpoint(t, func(n int, w http.ResponseWriter) {
+		if n <= refusals {
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
 		}
 		io.WriteString(w, deepseekReply)
 	})
+}
+
+// plannedWaits asks a call of class, refused every time with a 429 that names
+// no wait, for the wait before each of its retries, up to where it stops
+// (modelCall.stop). Nothing is sent and nothing waits, so the real constants
+// can be held exactly, however slow the host.
+func plannedWaits(ctx context.Context, p *Provider, class CallClass) []time.Duration {
+	c := &modelCall[completionReply]{ctx: ctx, p: p, policy: &p.policies[class]}
+	c.last = flightResult[completionReply]{status: http.StatusTooManyRequests, retry: true, err: &statusError{code: http.StatusTooManyRequests}}
+	var waits []time.Duration
+	for c.attempts = 1; len(waits) < 10 && !c.stop(); c.attempts++ {
+		waits = append(waits, c.delay)
+	}
+	return waits
+}
+
+// await receives from ch. Its timeout only ends a test whose call hangs.
+func await[T any](t *testing.T, ch <-chan T) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(30 * time.Second):
+		t.Fatal("the call went on")
+		panic("unreachable")
+	}
 }
 
 // R67 and R71: an Interactive or a Flush call refused with 429 and no
@@ -267,8 +290,10 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 	})
 
 	// Calls, with the waits scaled down by 20 and the draw fixed at 0.5
-	// (patiently): a storm of 12 s is one of 600 ms, the 30 s are 1.5 s, and
-	// the throttled retries wait 87.5, 175, 350 and 700 ms.
+	// (patiently): the 30 s are 1.5 s, and the throttled retries wait 87.5,
+	// 175, 350 and 700 ms. Which waits a call plans, and where it stops, is
+	// held exactly by plannedWaits; a call that waits for real is held only to
+	// what a slow host cannot change.
 	middle := []time.Duration{87500 * time.Microsecond, 175 * ms, 350 * ms, 700 * ms}
 	closed := func(t *testing.T, p *Provider) {
 		t.Helper()
@@ -285,14 +310,15 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 		}
 	}
 	// waited checks the requests' gaps: each the wait of its throttled retry
-	// at least, and never doubled.
+	// at least, for a timer never fires early. A slow host only adds to a gap,
+	// by any amount, so there is no bound above.
 	waited := func(t *testing.T, e *endpoint, waits ...time.Duration) {
 		t.Helper()
 		if e.requests() != len(waits)+1 {
 			t.Fatal(e.requests(), "requests, want", len(waits)+1)
 		}
 		for i, wait := range waits {
-			if gap := e.arrived(i + 1).Sub(e.arrived(i)); gap < wait || gap >= 2*wait+100*ms {
+			if gap := e.arrived(i + 1).Sub(e.arrived(i)); gap < wait {
 				t.Fatal("throttled retry", i+1, "waited", gap, "want", wait)
 			}
 		}
@@ -301,23 +327,51 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 		t.Run(class.String(), func(t *testing.T) {
 			ctx := WithCallClass(context.Background(), class)
 			// call makes one call to e on a provider of its own whose waits
-			// are scaled (patiently) and whose draw is u.
-			call := func(t *testing.T, e *endpoint, ctx context.Context, u float64) (*Provider, *Budget, *attemptLog, error, time.Duration) {
+			// are scaled (patiently).
+			call := func(t *testing.T, e *endpoint) (*Provider, *Budget, *attemptLog, error) {
 				t.Helper()
 				p, budget := deepseekOn(t, e, ModelConfig{}, nil)
-				patiently(p, u)
+				patiently(p, 0.5)
 				log := &attemptLog{}
 				Models{Planner: p}.Observe(log)
-				start := time.Now()
 				_, _, err := p.Complete(ctx, "s", "p")
-				return p, budget, log, err, time.Since(start)
+				return p, budget, log, err
+			}
+			// anHour makes p's first throttled retry wait 52.5 minutes, longer
+			// than any host is slow.
+			anHour := func(p *Provider) {
+				p.policies[class].throttleFloor, p.policies[class].maxThrottleWait = time.Hour, 100*time.Hour
 			}
 
-			// In each storm the last request it refuses comes at least 300
-			// ms before its end, the requests after it later.
-			t.Run("a storm of 12 s passes after three throttled retries", func(t *testing.T) {
-				e := throttleStorm(t, 600*ms) // refuses the requests at 0, 87.5 and 262.5 ms
-				p, budget, log, err, _ := call(t, e, ctx, 0.5)
+			t.Run("the waits a call plans", func(t *testing.T) {
+				p := localOn(t, throttleStorm(t, endless), ModelConfig{})
+				planned := func(ctx context.Context, draw float64, want ...time.Duration) {
+					t.Helper()
+					p.random = func() float64 { return draw }
+					if got := plannedWaits(ctx, p, class); !slices.Equal(got, want) {
+						t.Error("at draw", draw, "planned", got, "want", want)
+					}
+				}
+				// With the real constants. Three waits outlast a storm of 12 s
+				// (12.25 s) and four one of 20 s (26.25 s). A fifth would wait
+				// 28 s more, past the 30 s: a storm of 40 s fails the call.
+				planned(ctx, 0.5, 1750*ms, 3500*ms, 7*s, 14*s)
+				// At the lowest draw the waits are three quarters, 22.5 s in
+				// all, and the 30 s still do not fit a fifth, of 24 s.
+				planned(ctx, 0, 1500*ms, 3*s, 6*s, 12*s)
+				// Five at most, however long they may wait in all.
+				p.policies[class].maxThrottleWait = time.Hour
+				planned(ctx, 0.5, 1750*ms, 3500*ms, 7*s, 14*s, 28*s)
+				// None that would end past the caller's deadline: of 52.5, 105
+				// and 210 minutes, the third.
+				anHour(p)
+				short, cancel := context.WithTimeout(ctx, 3*time.Hour)
+				defer cancel()
+				planned(short, 0.5, 52*time.Minute+30*s, 105*time.Minute)
+			})
+			t.Run("three throttled retries carry a call past three refusals", func(t *testing.T) {
+				e := throttleStorm(t, 3)
+				p, budget, log, err := call(t, e)
 				if err != nil || log.outcomes() != "throttled throttled throttled ok" {
 					t.Fatal(err, log.outcomes())
 				}
@@ -325,46 +379,39 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 				closed(t, p)
 				nothingHeld(t, budget, deepseekReplyCNY)
 			})
-			t.Run("four throttled retries carry a call through a storm of 20 s", func(t *testing.T) {
-				e := throttleStorm(t, time.Second) // the fourth refusal at 612.5 ms
-				p, _, log, err, _ := call(t, e, ctx, 0.5)
+			t.Run("four throttled retries carry a call past four refusals", func(t *testing.T) {
+				e := throttleStorm(t, 4)
+				p, _, log, err := call(t, e)
 				if err != nil || log.outcomes() != "throttled throttled throttled throttled ok" {
 					t.Fatal(err, log.outcomes())
 				}
 				waited(t, e, middle...)
+				// A call that waited each planned wait twice would have no gap
+				// below twice its wait. One is enough to show it does not, and a
+				// slow host has to stretch all four, the last by 700 ms, to hide
+				// it.
+				single := false
+				for i, wait := range middle {
+					single = single || e.arrived(i+1).Sub(e.arrived(i)) < 2*wait
+				}
+				if !single {
+					t.Fatal("every wait was doubled")
+				}
 				closed(t, p)
 			})
-			t.Run("a storm of 40 s fails the call at the 30 s", func(t *testing.T) {
-				e := throttleStorm(t, 2*s) // the fifth refusal at 1312.5 ms
-				p, budget, log, err, elapsed := call(t, e, ctx, 0.5)
+			t.Run("a storm that outlasts the 30 s fails the call", func(t *testing.T) {
+				e := throttleStorm(t, endless)
+				p, budget, log, err := call(t, e)
 				// A fifth throttled retry would wait 1.4 s, past the 1.5 s: the
 				// call ends at its fourth, when the storm still lasts.
 				if err == nil || !errors.Is(err, ErrModelUnavailable) || !strings.Contains(err.Error(), "model HTTP 429") || !strings.Contains(err.Error(), "(after 5 attempts)") ||
-					strings.Contains(err.Error(), "gave up") || elapsed < 1312500*time.Microsecond || elapsed >= 2*s {
-					t.Fatal(err, elapsed)
+					strings.Contains(err.Error(), "gave up") {
+					t.Fatal(err)
 				}
 				if got := log.outcomes(); got != strings.TrimSpace(strings.Repeat("throttled ", 5)) {
 					t.Fatal(got)
 				}
 				waited(t, e, middle...)
-				closed(t, p)
-				nothingHeld(t, budget, 0)
-			})
-			t.Run("at the lowest draw the waits are three quarters, and the 30 s fit four", func(t *testing.T) {
-				e := throttleStorm(t, 2*s) // the fifth refusal at 1125 ms
-				p, budget, log, err, _ := call(t, e, ctx, 0)
-				if err == nil || !strings.Contains(err.Error(), "(after 5 attempts)") || log.outcomes() != strings.TrimSpace(strings.Repeat("throttled ", 5)) {
-					t.Fatal(err, log.outcomes())
-				}
-				waited(t, e, 75*ms, 150*ms, 300*ms, 600*ms)
-				// The four waits sum to 1125 ms, not the highest draw's 1500
-				// ms. A timer never fires early, so waits that were not
-				// jittered (or were doubled) span 1500 ms at least; the sum
-				// leaves 375 ms for a slow host, where the fourth wait alone
-				// (600 ms, not 800) left 150.
-				if span := e.arrived(4).Sub(e.arrived(0)); span >= 1500*ms {
-					t.Fatal("the waits were not jittered:", span)
-				}
 				closed(t, p)
 				nothingHeld(t, budget, 0)
 			})
@@ -384,7 +431,7 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 							io.WriteString(w, deepseekReply)
 						}
 					})
-					_, _, log, err, _ := call(t, e, ctx, 0.5)
+					_, _, log, err := call(t, e)
 					want := "throttled throttled " + strings.Repeat("retryable ", failures) + "ok"
 					if failures == attempts {
 						want = strings.TrimSuffix(want, " ok")
@@ -395,26 +442,40 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 				}
 			})
 			t.Run("the caller's deadline", func(t *testing.T) {
-				// 500 ms: the retries after 87.5 and 175 ms are made, the one
-				// that would wait 350 ms more, past it, is not.
-				e := throttleStorm(t, time.Hour)
-				short, cancel := context.WithTimeout(ctx, 500*ms)
+				// The first retry would wait 52.5 minutes, past the deadline:
+				// the call answers with the refusal, and does not wait for
+				// either.
+				e := throttleStorm(t, endless)
+				p, budget := deepseekOn(t, e, ModelConfig{}, nil)
+				patiently(p, 0.5)
+				anHour(p)
+				log := &attemptLog{}
+				Models{Planner: p}.Observe(log)
+				short, cancel := context.WithTimeout(ctx, 30*time.Minute)
 				defer cancel()
-				p, budget, log, err, elapsed := call(t, e, short, 0.5)
-				if err == nil || !strings.Contains(err.Error(), "model HTTP 429") || strings.Contains(err.Error(), "gave up") || elapsed >= 500*ms ||
-					log.outcomes() != "throttled throttled throttled" {
-					t.Fatal(err, elapsed, log.outcomes())
+				done := make(chan error, 1)
+				go func() {
+					_, _, err := p.Complete(short, "s", "p")
+					done <- err
+				}()
+				if err := await(t, done); err == nil || !strings.Contains(err.Error(), "model HTTP 429") || strings.Contains(err.Error(), "gave up") ||
+					e.requests() != 1 || log.outcomes() != "throttled" {
+					t.Fatal(err, e.requests(), log.outcomes())
 				}
-				waited(t, e, middle[:2]...)
 				closed(t, p)
 				nothingHeld(t, budget, 0)
 			})
 			t.Run("the caller gives up during a wait", func(t *testing.T) {
-				e := throttleStorm(t, time.Hour)
+				e := throttleStorm(t, endless)
 				p, budget := deepseekOn(t, e, ModelConfig{}, nil)
 				patiently(p, 0.5)
-				// Waits of 175 and 350 ms: the caller gives up in the second.
-				p.policies[class].throttleFloor, p.policies[class].maxThrottleWait = 200*ms, 3*s
+				anHour(p)
+				// The call draws its jitter as it plans the wait.
+				waiting := make(chan struct{}, 1)
+				p.random = func() float64 {
+					waiting <- struct{}{}
+					return 0.5
+				}
 				log := &attemptLog{}
 				Models{Planner: p}.Observe(log)
 				cut, cancel := context.WithCancel(ctx)
@@ -424,34 +485,19 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 					_, _, err := p.Complete(cut, "s", "p")
 					done <- err
 				}()
-				// The second refusal has been answered and shown, which
-				// happens just before its retry's wait of 350 ms: the caller
-				// gives up inside that wait, however slow the host, with 350
-				// ms to spare where a fixed 10 ms after the request left 165.
-				for deadline := time.Now().Add(5 * s); strings.Count(log.outcomes(), "throttled") < 2; time.Sleep(time.Millisecond) {
-					if time.Now().After(deadline) {
-						t.Fatal("no second refusal:", log.outcomes())
-					}
-				}
-				canceled := time.Now()
+				await(t, waiting)
 				cancel()
-				var err error
-				select {
-				case err = <-done:
-				case <-time.After(5 * s):
-					t.Fatal("the call went on")
-				}
-				// It ends at once, with the caller's error, and sends nothing
-				// more: well within the 350 ms the wait had left.
-				if took := time.Since(canceled); took >= 175*ms || !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "the caller gave up") ||
-					e.requests() != 2 || log.outcomes() != "throttled throttled" {
-					t.Fatal(took, err, e.requests(), log.outcomes())
+				// It ends without the wait's 52.5 minutes, with the caller's
+				// error, and sends nothing more.
+				if err := await(t, done); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "the caller gave up") ||
+					e.requests() != 1 || log.outcomes() != "throttled" {
+					t.Fatal(err, e.requests(), log.outcomes())
 				}
 				closed(t, p)
 				nothingHeld(t, budget, 0)
 			})
 			t.Run("five throttled retries at most", func(t *testing.T) {
-				e := throttleStorm(t, time.Hour)
+				e := throttleStorm(t, endless)
 				p, _ := deepseekOn(t, e, ModelConfig{}, nil)
 				patiently(p, 0.5)
 				p.policies[class].throttleFloor, p.policies[class].maxThrottleWait = 8*ms, time.Hour
@@ -505,7 +551,7 @@ func TestPatientThrottleWithoutRetryAfter(t *testing.T) {
 	})
 	// A Background call's 429s are its attempts, three, as before.
 	t.Run("Background", func(t *testing.T) {
-		e := throttleStorm(t, time.Hour)
+		e := throttleStorm(t, endless)
 		p, _ := deepseekOn(t, e, ModelConfig{}, nil)
 		patiently(p, 0.5)
 		log := &attemptLog{}
