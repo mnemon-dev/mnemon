@@ -31,6 +31,86 @@ func TestInsertEdgeRejectsSelfSupersession(t *testing.T) {
 	}
 }
 
+func insertSupersedes(t *testing.T, db *DB, newer, older, reason string) {
+	t.Helper()
+	if err := db.InsertEdge(&model.Edge{
+		SourceID: newer, TargetID: older, EdgeType: model.EdgeSupersedes, Weight: 1,
+		Metadata: map[string]string{"reason": reason}, CreatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRemovingChainMiddleKeepsOldestSuperseded(t *testing.T) {
+	tests := []struct {
+		name   string
+		remove func(db *DB) error
+	}{
+		{"forget", func(db *DB) error { return db.SoftDeleteInsight("middle") }},
+		{"auto-prune", func(db *DB) error {
+			_, err := db.AutoPrune(2, nil)
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			disableAutoPruneGrace(t)
+			db := testDB(t)
+			// Only the middle insight is weak enough to be pruned.
+			for id, importance := range map[string]int{"oldest": 4, "middle": 1, "newest": 4} {
+				if err := db.InsertInsight(makeInsight(id, "departure time", importance)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			insertSupersedes(t, db, "middle", "oldest", "first correction")
+			insertSupersedes(t, db, "newest", "middle", "second correction")
+
+			if err := tt.remove(db); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := db.GetInsightByID("middle"); err == nil {
+				t.Fatal("middle insight is still active")
+			}
+			got, err := db.GetSupersededIDs([]string{"oldest", "newest"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || !got["oldest"] {
+				t.Fatalf("superseded = %v, want only oldest", got)
+			}
+		})
+	}
+}
+
+// The newest insight already supersedes the oldest directly, and the oldest
+// contradicts the middle one. Neither may turn into a failed forget, a replaced
+// explicit link or an insight that supersedes itself.
+func TestForgetChainMiddleKeepsExplicitLinkAndAddsNoSelfEdge(t *testing.T) {
+	db := testDB(t)
+	for _, id := range []string{"oldest", "middle", "newest"} {
+		if err := db.InsertInsight(makeInsight(id, "departure time", 3)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertSupersedes(t, db, "middle", "oldest", "first correction")
+	insertSupersedes(t, db, "oldest", "middle", "contradiction")
+	insertSupersedes(t, db, "newest", "middle", "second correction")
+	insertSupersedes(t, db, "newest", "oldest", "explicit")
+
+	if err := db.SoftDeleteInsight("middle"); err != nil {
+		t.Fatal(err)
+	}
+
+	edges, err := db.GetAllEdges()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edges) != 1 || edges[0].SourceID != "newest" || edges[0].TargetID != "oldest" || edges[0].Metadata["reason"] != "explicit" {
+		t.Fatalf("edges = %+v, want only the explicit newest→oldest link", edges)
+	}
+}
+
 func TestGetSupersededIDsIgnoresExistingSelfEdges(t *testing.T) {
 	db := testDB(t)
 	for _, id := range []string{"self", "stale", "fresh"} {
