@@ -186,6 +186,8 @@ mnemon forget <id>
 如需淘汰已被取代的记忆，先保存新事实，用 `mnemon show <new-id>` 验证，
 再显式执行 `mnemon forget <old-id>`。相似度本身不会授权替换；
 基于容量的自动清理仍独立生效。
+无论哪一种方式移除了 `supersedes` 链中间的记忆，较新的记忆都会直接连到
+较旧的记忆，后者仍保持被取代的状态。
 
 **Remember 标志：**
 

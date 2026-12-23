@@ -198,6 +198,8 @@ see whether the write was `added` or `skipped`. On an exact repeat, the legacy
 To retire a superseded memory, store the new fact, verify it with `mnemon show
 <new-id>`, then explicitly run `mnemon forget <old-id>`. Similarity alone never
 authorizes replacement. Capacity-based auto-pruning still applies separately.
+When either one removes the middle of a `supersedes` chain, the newer memory is
+linked directly to the older one, which stays superseded.
 
 **Remember flags:**
 
