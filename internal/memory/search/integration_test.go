@@ -2,6 +2,7 @@ package search
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -174,7 +175,55 @@ func TestCausalTopologicalSort_NoCausalEdges(t *testing.T) {
 	}
 }
 
+// Of equally scored insights, the one ranked first stays first, whichever link
+// was saved first.
+func TestCausalTopologicalSort_TiesKeepTheRanking(t *testing.T) {
+	now := time.Now().UTC()
+	ranking := []string{"cause", "d", "b", "c", "a"}
+	for _, saved := range [][]string{{"d", "b", "c"}, {"c", "b", "d"}, nil} {
+		db := testDB(t)
+		var results []RecallResult
+		for _, id := range ranking {
+			results = append(results, RecallResult{Insight: insertInsight(t, db, id, "text", "user", 3, nil, now), Score: 1})
+		}
+		for _, effect := range saved {
+			if err := db.InsertEdge(&model.Edge{SourceID: "cause", TargetID: effect, EdgeType: model.EdgeCausal, Weight: 0.5, Metadata: map[string]string{}, CreatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := resultIDs(causalTopologicalSort(db, results)); !slices.Equal(got, ranking) {
+			t.Errorf("links saved as %v: got %v, want %v", saved, got, ranking)
+		}
+	}
+}
+
+func resultIDs(results []RecallResult) []string {
+	ids := make([]string, len(results))
+	for i, r := range results {
+		ids[i] = r.Insight.ID
+	}
+	return ids
+}
+
 // --- vectorSearch ---
+
+// Which of several equally similar insights fit under the limit must not depend
+// on map iteration order. Repeating the call makes a random order show itself.
+func TestVectorSearch_TiesAreDecidedByID(t *testing.T) {
+	similarities := map[string]float64{"best": 0.9}
+	for _, id := range []string{"h", "g", "f", "e", "d", "c", "b", "a"} {
+		similarities[id] = 0.5
+	}
+	for range 10 {
+		var got []string
+		for _, hit := range vectorSearchFromScores(similarities, 4) {
+			got = append(got, hit.id)
+		}
+		if want := []string{"best", "a", "b", "c"}; !slices.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+}
 
 func TestVectorSearch_Basic(t *testing.T) {
 	db := testDB(t)
@@ -299,6 +348,40 @@ func TestIntentAwareRecall_LimitEnforced(t *testing.T) {
 	}
 	if len(resp.Results) > 3 {
 		t.Errorf("limit 3: got %d results", len(resp.Results))
+	}
+}
+
+// Insights linked to one anchor with equal weights get equal scores. Recall
+// gathers its candidates in a map, so the ranking itself has to settle ties, or
+// the same query returns another order and, under a limit, other insights.
+func TestIntentAwareRecall_EqualScoresKeepOneOrder(t *testing.T) {
+	db := testDB(t)
+	now := time.Now().UTC()
+	insertInsight(t, db, "hub", "harbour ferry timetable", "user", 3, nil, now)
+	// These fill the time anchors, so the linked insights below are reached
+	// through the hub alone.
+	for i := range anchorTopK {
+		insertInsight(t, db, fmt.Sprintf("recent-%02d", i), "unrelated note", "user", 3, nil, now.Add(-time.Duration(i+1)*time.Minute))
+	}
+	for _, id := range []string{"h", "g", "f", "e", "d", "c", "b", "a", "important"} {
+		importance := 3
+		if id == "important" {
+			importance = 5
+		}
+		insertInsight(t, db, id, "quiet pier", "user", importance, nil, now.Add(-24*time.Hour))
+		if err := db.InsertEdge(&model.Edge{SourceID: "hub", TargetID: id, EdgeType: model.EdgeSemantic, Weight: 0.5, Metadata: map[string]string{}, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for range 10 {
+		resp, err := IntentAwareRecall(db, "harbour ferry timetable", nil, nil, 5, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := resultIDs(resp.Results), []string{"hub", "important", "a", "b", "c"}; !slices.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
 	}
 }
 
