@@ -29,6 +29,26 @@ func TestTokenize_English(t *testing.T) {
 	}
 }
 
+func TestTokenize_CombiningMarks(t *testing.T) {
+	for text, want := range map[string][]string{
+		"बिल्ली":     {"बिल्ली"},
+		"বাংলা ভাষা": {"বাংলা", "ভাষা"},
+		"cafe\u0301": {"cafe\u0301"},
+		// Emoji variation selectors and keycaps are not part of a word.
+		"ok \u2764\ufe0f \u26a0\ufe0f 1\ufe0f\u20e3": {"ok", "1"},
+	} {
+		tokens := Tokenize(text)
+		if len(tokens) != len(want) {
+			t.Errorf("Tokenize(%q) = %v, want %q", text, tokens, want)
+		}
+		for _, w := range want {
+			if !tokens[w] {
+				t.Errorf("Tokenize(%q) is missing %q: %v", text, w, tokens)
+			}
+		}
+	}
+}
+
 func TestTokenize_StopwordFiltering(t *testing.T) {
 	tokens := Tokenize("the quick fox is very fast")
 	// "the", "is", "very" are stopwords
