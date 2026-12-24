@@ -34,6 +34,9 @@ func TestTokenize_CombiningMarks(t *testing.T) {
 		"बिल्ली":     {"बिल्ली"},
 		"বাংলা ভাষা": {"বাংলা", "ভাষা"},
 		"cafe\u0301": {"cafe\u0301"},
+		// A Bengali conjunct written with a zero-width joiner.
+		"র\u200d্যালি":               {"র\u200d্যালি"},
+		"\U0001f468\u200d\U0001f469": nil,
 		// Emoji variation selectors and keycaps are not part of a word.
 		"ok \u2764\ufe0f \u26a0\ufe0f 1\ufe0f\u20e3": {"ok", "1"},
 	} {

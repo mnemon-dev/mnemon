@@ -171,10 +171,11 @@ func addTokens(tokens map[string]bool, text string) {
 }
 
 // continuesWord reports whether r belongs to the word before it: vowel signs
-// and other combining marks. Variation selectors only pick how an emoji or
-// symbol is drawn, so they stay separators.
+// and other combining marks, and the zero-width joiner of Indic conjuncts.
+// Variation selectors only pick how an emoji or symbol is drawn, so they stay
+// separators.
 func continuesWord(r rune) bool {
-	return unicode.IsMark(r) && !unicode.Is(unicode.Variation_Selector, r)
+	return r == '\u200d' || unicode.IsMark(r) && !unicode.Is(unicode.Variation_Selector, r)
 }
 
 func flushCJK(buf []rune, tokens map[string]bool) {
