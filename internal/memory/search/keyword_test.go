@@ -29,6 +29,29 @@ func TestTokenize_English(t *testing.T) {
 	}
 }
 
+func TestTokenize_CombiningMarks(t *testing.T) {
+	for text, want := range map[string][]string{
+		"बिल्ली":     {"बिल्ली"},
+		"বাংলা ভাষা": {"বাংলা", "ভাষা"},
+		"cafe\u0301": {"cafe\u0301"},
+		// A Bengali conjunct written with a zero-width joiner.
+		"র\u200d্যালি":               {"র\u200d্যালি"},
+		"\U0001f468\u200d\U0001f469": nil,
+		// Emoji variation selectors and keycaps are not part of a word.
+		"ok \u2764\ufe0f \u26a0\ufe0f 1\ufe0f\u20e3": {"ok", "1"},
+	} {
+		tokens := Tokenize(text)
+		if len(tokens) != len(want) {
+			t.Errorf("Tokenize(%q) = %v, want %q", text, tokens, want)
+		}
+		for _, w := range want {
+			if !tokens[w] {
+				t.Errorf("Tokenize(%q) is missing %q: %v", text, w, tokens)
+			}
+		}
+	}
+}
+
 func TestTokenize_StopwordFiltering(t *testing.T) {
 	tokens := Tokenize("the quick fox is very fast")
 	// "the", "is", "very" are stopwords
@@ -227,5 +250,22 @@ func TestKeywordSearch_IncludesTagsAndEntities(t *testing.T) {
 	results := KeywordSearch(insights, "SQLite database", 10)
 	if len(results) == 0 {
 		t.Error("tags and entities should contribute to matching")
+	}
+}
+
+func TestCombiningMarksKeepDistinctFactsApart(t *testing.T) {
+	// "My mother likes tea" and "my maternal uncle likes tea".
+	mother := &model.Insight{ID: "mother", Content: "मेरी माँ को चाय पसंद है"}
+	got := Diff([]*model.Insight{mother}, "मेरे मामा को चाय पसंद है", DiffOptions{})
+	if got.Suggestion == DiffDuplicate {
+		t.Errorf("different facts reported as %s: %+v", got.Suggestion, got.Matches)
+	}
+
+	// "बिल" (bill) is not part of "बिल्ली" (cat).
+	cat := &model.Insight{ID: "cat", Content: "काली बिल्ली दूध पीती है"}
+	bill := &model.Insight{ID: "bill", Content: "कल बिल भरना है"}
+	results := KeywordSearch([]*model.Insight{cat, bill}, "बिल", 0)
+	if len(results) != 1 || results[0].Insight.ID != "bill" {
+		t.Errorf("want only the bill, got %+v", results)
 	}
 }

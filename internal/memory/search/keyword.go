@@ -115,8 +115,8 @@ var stopwords = map[string]bool{
 }
 
 // Tokenize splits text into lowercase tokens with stopword filtering.
-// English words split on whitespace/punctuation; CJK characters generate
-// character bigrams. Common English stopwords are excluded.
+// Words split on whitespace/punctuation and keep their combining marks; CJK
+// characters generate character bigrams. Common English stopwords are excluded.
 func Tokenize(text string) map[string]bool {
 	tokens := make(map[string]bool)
 	addTokens(tokens, text)
@@ -146,7 +146,7 @@ func addTokens(tokens map[string]bool, text string) {
 				flushCJK(cjkBuf, tokens)
 				cjkBuf = cjkBuf[:0]
 			}
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) || (word.Len() > 0 && continuesWord(r)) {
 				word.WriteRune(r)
 			} else {
 				if word.Len() > 0 {
@@ -168,6 +168,14 @@ func addTokens(tokens map[string]bool, text string) {
 	if len(cjkBuf) > 0 {
 		flushCJK(cjkBuf, tokens)
 	}
+}
+
+// continuesWord reports whether r belongs to the word before it: vowel signs
+// and other combining marks, and the zero-width joiner of Indic conjuncts.
+// Variation selectors only pick how an emoji or symbol is drawn, so they stay
+// separators.
+func continuesWord(r rune) bool {
+	return r == '\u200d' || unicode.IsMark(r) && !unicode.Is(unicode.Variation_Selector, r)
 }
 
 func flushCJK(buf []rune, tokens map[string]bool) {
