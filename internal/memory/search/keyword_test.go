@@ -252,3 +252,20 @@ func TestKeywordSearch_IncludesTagsAndEntities(t *testing.T) {
 		t.Error("tags and entities should contribute to matching")
 	}
 }
+
+func TestCombiningMarksKeepDistinctFactsApart(t *testing.T) {
+	// "My mother likes tea" and "my maternal uncle likes tea".
+	mother := &model.Insight{ID: "mother", Content: "मेरी माँ को चाय पसंद है"}
+	got := Diff([]*model.Insight{mother}, "मेरे मामा को चाय पसंद है", DiffOptions{})
+	if got.Suggestion == DiffDuplicate {
+		t.Errorf("different facts reported as %s: %+v", got.Suggestion, got.Matches)
+	}
+
+	// "बिल" (bill) is not part of "बिल्ली" (cat).
+	cat := &model.Insight{ID: "cat", Content: "काली बिल्ली दूध पीती है"}
+	bill := &model.Insight{ID: "bill", Content: "कल बिल भरना है"}
+	results := KeywordSearch([]*model.Insight{cat, bill}, "बिल", 0)
+	if len(results) != 1 || results[0].Insight.ID != "bill" {
+		t.Errorf("want only the bill, got %+v", results)
+	}
+}
