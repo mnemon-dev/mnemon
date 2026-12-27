@@ -115,6 +115,12 @@ func sanitizeLexicalQuery(raw string) string {
 		i++
 	}
 
+	for word := range hzstore.IndicWords(s) {
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(word)
+	}
 	cleaned := strings.TrimSpace(b.String())
 	if len(hzstore.Tokens(cleaned)) == 0 {
 		return trimmed

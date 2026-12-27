@@ -126,6 +126,11 @@ func scanAllTokens(text string, utf16Han bool, dst []string) []string {
 	if len(han) > 0 {
 		dst = append(dst, han...)
 	}
+	if !utf16Han {
+		for word := range IndicWords(text) {
+			dst = append(dst, word)
+		}
+	}
 	return dst
 }
 
@@ -204,6 +209,12 @@ func visitLexicalTokensUnordered(text string, utf16Han bool, visit func(string))
 				visit(text[offsets[k]:offsets[k+2]])
 				count++
 			}
+		}
+	}
+	if !utf16Han {
+		for word := range IndicWords(text) {
+			visit(word)
+			count++
 		}
 	}
 	return count

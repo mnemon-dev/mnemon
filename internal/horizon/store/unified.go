@@ -225,12 +225,10 @@ func OpenUnified(directory string, readonly bool) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	var tables int
-	if err = db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('lexical_documents','lexical_terms')").Scan(&tables); err != nil {
+	if err = s.openLexicalIndex(); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
-	s.fts = tables == 2
 
 	if !readonly {
 		readers, err := sql.Open("sqlite", unifiedReaderDSN(path))
