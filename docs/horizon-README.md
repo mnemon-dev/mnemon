@@ -27,6 +27,8 @@ horizon_demo op last
 
 The write returns record `adr-001` and its chunk references. Search returns the original sentence with citations. The last operation should have the search result's `opId` and state `succeeded`.
 
+Lexical search recognizes Bengali and Devanagari words, including their vowel signs, alongside English and Han text. On the first writable open of a 1.0.0 database, Horizon resets the search index and rebuilds it in batches. Searches can use the original records in memory while the index catches up. Read-only access leaves the database untouched. Record versions and citations stay the same.
+
 ## Files and batches
 
 Continue in the same shell to write a document or read a batch from stdin. Use one record object per line, with a stable ID for each record in the source.

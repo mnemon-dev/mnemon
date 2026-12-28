@@ -256,12 +256,10 @@ func Open(directory string, readonly bool) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	var tables int
-	if err = db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('lexical_documents','lexical_terms')").Scan(&tables); err != nil {
+	if err = s.openLexicalIndex(); err != nil {
 		db.Close()
 		return nil, err
 	}
-	s.fts = tables == 2
 	s.refreshAttachmentFlag()
 	return s, nil
 }
@@ -307,7 +305,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS lexical_fts USING fts5(tokens, content='lexic
  tokenize="unicode61 remove_diacritics 0 categories 'L* N* M* S* Co Cn' tokenchars '-_:'");
 CREATE VIRTUAL TABLE IF NOT EXISTS lexical_terms USING fts5vocab(lexical_fts, 'instance');
 ` + derivedSchema + `
-INSERT OR IGNORE INTO meta VALUES('schema','1'),('tokenizer','ts-v1'),('revision','0'),('seq','0'),
+INSERT OR IGNORE INTO meta VALUES('schema','1'),('tokenizer','` + lexicalTokenizer + `'),('revision','0'),('seq','0'),
  ('digest','` + emptyRevision + `'),('revision/` + emptyRevision + `','0');`)
 	if err != nil {
 		return err

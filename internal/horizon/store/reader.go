@@ -176,12 +176,10 @@ func OpenReader(directory string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db, dir: filepath.Dir(path), path: path, readonly: true, unified: unified, unchanged: check}
-	var tables int
-	if err = db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('lexical_documents','lexical_terms')").Scan(&tables); err != nil {
+	if err = s.openLexicalIndex(); err != nil {
 		db.Close()
 		return nil, err
 	}
-	s.fts = tables == 2
 	s.refreshAttachmentFlag()
 	return s, nil
 }

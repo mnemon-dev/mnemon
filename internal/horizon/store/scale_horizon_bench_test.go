@@ -499,6 +499,7 @@ func TestScaleHorizonBenchZeroCommentsAndSanity(t *testing.T) {
 		}
 		return out
 	}
+	refIndic := regexp.MustCompile(`[\x{0900}-\x{097F}]+|[\x{0980}-\x{09FF}]+`)
 	refStoreTokens := func(text string) []string {
 		out := refLatin.FindAllString(strings.ToLower(strings.ReplaceAll(text, "İ", "i\u0307")), -1)
 		if out == nil {
@@ -522,10 +523,20 @@ func TestScaleHorizonBenchZeroCommentsAndSanity(t *testing.T) {
 			}
 			start = end
 		}
+		for _, run := range refIndic.FindAllString(text, -1) {
+			for _, word := range strings.FieldsFunc(run, func(r rune) bool {
+				return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
+			}) {
+				if word = strings.TrimLeftFunc(word, unicode.IsMark); word != "" {
+					out = append(out, word)
+				}
+			}
+		}
 		return out
 	}
 
 	samples := append(makeScaleTexts(25),
+		"বাংলা ভাষা। काली बिल्ली 玄鲸 cedar",
 		"",
 		"İstanbul İskender WİTH foo-İbar İ-bar Kelvin AK-47",
 		"汉字 猫 ⺀𰀀 𰀀𰀁 auth-token_v2:read",
