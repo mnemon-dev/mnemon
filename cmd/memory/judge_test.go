@@ -41,7 +41,7 @@ func captureStderr(t *testing.T, fn func()) string {
 	return string(data)
 }
 
-// startJudgeServer fakes System One. noul questions score a memory 0.05 when
+// startJudgeServer fakes System One. noul questions score a memory 0.4999 when
 // its content mentions bread and 0.9 otherwise; choice questions answer
 // "supersedes" at 0.87. The returned counter is the number of requests served.
 func startJudgeServer(t *testing.T, status int) (*atomic.Int32, *[]map[string]any) {
@@ -60,7 +60,7 @@ func startJudgeServer(t *testing.T, status int) (*atomic.Int32, *[]map[string]an
 		}
 		bodies = append(bodies, map[string]any{"state": req.State, "questions": req.Questions})
 		if status != http.StatusOK {
-			http.Error(w, `{"error":"model unavailable"}`, status)
+			http.Error(w, `{"error":"request rejected: project zebra"}`, status)
 			return
 		}
 		memories, _ := req.State["memories"].(map[string]any)
@@ -73,7 +73,7 @@ func startJudgeServer(t *testing.T, status int) (*atomic.Int32, *[]map[string]an
 			}
 			score := 0.9
 			if content, _ := memories[name].(string); strings.Contains(content, "bread") {
-				score = 0.05
+				score = 0.4999
 			}
 			answers[name] = map[string]any{"type": "noul", "noul": score}
 		}
@@ -177,7 +177,7 @@ func TestRecallJudgeAddsRelevanceAndDropsIrrelevant(t *testing.T) {
 			recJudge = true
 			out, stderr := runRecall(t)
 
-			// Then the bread memory is dropped, the rest carry relevance, and one request was sent
+			// The bread score rounds to 0.5 for display but is below the 0.5 threshold.
 			after, _ := recallIDs(t, out, mode == "verbose")
 			if _, ok := after["bread"]; ok || len(after) != 2 {
 				t.Fatalf("judged recall = %v, want west and runb only\n%s", after, out)
@@ -227,7 +227,7 @@ func TestRecallJudgeFailsOpenOnServerError(t *testing.T) {
 	if out != baseline {
 		t.Fatalf("fail-open output differs:\n%s\nvs\n%s", out, baseline)
 	}
-	if !strings.HasPrefix(stderr, "warning: judge unavailable") || strings.Count(stderr, "\n") != 1 {
+	if strings.Contains(stderr, "project zebra") || !strings.HasPrefix(stderr, "warning: judge unavailable") || strings.Count(stderr, "\n") != 1 {
 		t.Fatalf("stderr = %q, want a single warning line", stderr)
 	}
 }
@@ -366,7 +366,7 @@ func TestRememberJudgeLeavesOutputUnchangedOnFailure(t *testing.T) {
 	if len(result.Candidates) != 1 || result.Candidates[0].Judgment != nil || strings.Contains(out, `"judgment"`) {
 		t.Fatalf("output was altered by a failed judge: %s", out)
 	}
-	if !strings.HasPrefix(stderr, "warning: judge unavailable") || strings.Count(stderr, "\n") != 1 {
+	if strings.Contains(stderr, "project zebra") || !strings.HasPrefix(stderr, "warning: judge unavailable") || strings.Count(stderr, "\n") != 1 {
 		t.Fatalf("stderr = %q", stderr)
 	}
 }

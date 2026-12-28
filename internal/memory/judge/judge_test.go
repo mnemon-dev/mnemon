@@ -258,14 +258,14 @@ func TestAsk_rejectsBadResponses(t *testing.T) {
 		body    string
 		wantErr string
 	}{
-		{"server error json", 400, `{"error":"unknown model"}`, "status 400: unknown model"},
-		{"server error nested json", 422, `{"error":{"message":"question too long"}}`, "status 422: question too long"},
+		{"server error json", 400, `{"error":"private input"}`, "status 400"},
+		{"server error nested json", 422, `{"error":{"message":"private input"}}`, "status 422"},
 		{"server error without json", 500, `oops`, "status 500"},
 		{"malformed json", 200, `{"answers":`, "decode judge response"},
 		{"missing answer", 200, `{"answers":{}}`, "missing an answer"},
 		{"noul missing value", 200, `{"answers":{"a":{"type":"noul"}}}`, "missing or out-of-range"},
 		{"noul out of range", 200, `{"answers":{"a":{"type":"noul","noul":1.5}}}`, "missing or out-of-range"},
-		{"wrong answer type", 200, `{"answers":{"a":{"type":"choice","choice":"x"}}}`, "want \"noul\""},
+		{"wrong answer type", 200, `{"answers":{"a":{"type":"private input","choice":"x"}}}`, "want \"noul\""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -276,7 +276,7 @@ func TestAsk_rejectsBadResponses(t *testing.T) {
 			_, err := client.Noul(context.Background(), "state", []Question{{Name: "a", Instructions: "?"}})
 
 			// Then the call fails with a descriptive error
-			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) || strings.Contains(err.Error(), "private input") {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
 			}
 		})
@@ -285,9 +285,9 @@ func TestAsk_rejectsBadResponses(t *testing.T) {
 
 func TestChoice_rejectsInvalidAnswers(t *testing.T) {
 	cases := map[string]string{
-		"unoffered choice":    `{"answers":{"c":{"type":"choice","choice":"nonsense","confidence":0.9}}}`,
+		"unoffered choice":    `{"answers":{"c":{"type":"choice","choice":"private input","confidence":0.9}}}`,
 		"no choice":           `{"answers":{"c":{"type":"choice","confidence":0.9}}}`,
-		"probability range":   `{"answers":{"c":{"type":"choice","choice":"related","probabilities":{"related":2}}}}`,
+		"probability range":   `{"answers":{"c":{"type":"choice","choice":"related","probabilities":{"private input":2}}}}`,
 		"no probability data": `{"answers":{"c":{"type":"choice","choice":"related"}}}`,
 	}
 	for name, body := range cases {
@@ -301,8 +301,8 @@ func TestChoice_rejectsInvalidAnswers(t *testing.T) {
 			})
 
 			// Then it is rejected
-			if err == nil {
-				t.Fatal("Choice accepted an invalid answer")
+			if err == nil || strings.Contains(err.Error(), "private input") {
+				t.Fatalf("expected a redacted validation error, got %v", err)
 			}
 		})
 	}

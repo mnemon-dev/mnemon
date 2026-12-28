@@ -41,7 +41,7 @@ func inUnit(v float64) bool { return v >= 0 && v <= 1 }
 // expect rejects an answer whose declared type differs from the asked type.
 func (a wireAnswer) expect(kind string) error {
 	if a.Type != "" && a.Type != kind {
-		return fmt.Errorf("answer type is %q, want %q", a.Type, kind)
+		return fmt.Errorf("unexpected answer type, want %q", kind)
 	}
 	return nil
 }
@@ -55,22 +55,22 @@ func (a wireAnswer) choice(options map[string]string) (ChoiceAnswer, error) {
 		return ChoiceAnswer{}, fmt.Errorf("answer has no choice")
 	}
 	if _, ok := options[*a.Choice]; !ok {
-		return ChoiceAnswer{}, fmt.Errorf("choice %q is not an offered option", *a.Choice)
+		return ChoiceAnswer{}, fmt.Errorf("choice is not an offered option")
 	}
-	for option, p := range a.Probabilities {
+	for _, p := range a.Probabilities {
 		if !inUnit(p) {
-			return ChoiceAnswer{}, fmt.Errorf("probability for %q is out of range", option)
+			return ChoiceAnswer{}, fmt.Errorf("option probability is out of range")
 		}
 	}
 	p, ok := a.Probabilities[*a.Choice]
 	if !ok {
 		if a.Confidence == nil {
-			return ChoiceAnswer{}, fmt.Errorf("answer has no probability for choice %q", *a.Choice)
+			return ChoiceAnswer{}, fmt.Errorf("answer has no probability for the selected choice")
 		}
 		p = *a.Confidence
 	}
 	if !inUnit(p) {
-		return ChoiceAnswer{}, fmt.Errorf("probability for choice %q is out of range", *a.Choice)
+		return ChoiceAnswer{}, fmt.Errorf("selected probability is out of range")
 	}
 	return ChoiceAnswer{Choice: *a.Choice, Probability: p}, nil
 }

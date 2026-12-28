@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -32,7 +33,6 @@ const (
 
 	systemOneRoute   = "v1/systemone"
 	maxResponseBytes = 1 << 20
-	maxErrorBytes    = 4 << 10
 )
 
 // Client talks to a System One server (local Ollama or a cloud provider).
@@ -62,7 +62,7 @@ func NewClient() *Client {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			timeout = d
 		} else {
-			fmt.Fprintf(os.Stderr, "warning: invalid MNEMON_JUDGE_TIMEOUT %q, using %s\n", v, DefaultTimeout)
+			fmt.Fprintf(os.Stderr, "warning: invalid MNEMON_JUDGE_TIMEOUT, using %s\n", DefaultTimeout)
 		}
 	}
 	return &Client{
@@ -232,11 +232,11 @@ func (c *Client) post(ctx context.Context, state json.RawMessage, chunk []wireQu
 	}
 	endpointURL, err := systemOneURL(c.endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("join judge endpoint: %w", err)
+		return nil, errors.New("invalid judge endpoint")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpointURL, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("build judge request: %w", err)
+		return nil, errors.New("cannot build judge request")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if c.apiKey != "" {
@@ -244,46 +244,28 @@ func (c *Client) post(ctx context.Context, state json.RawMessage, chunk []wireQu
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("judge request: %w", err)
+		// Transport errors can include the endpoint URL and its credentials.
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errors.New("judge request failed")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, statusError(resp)
+		// A provider may echo the query or memories in its error body.
+		return nil, fmt.Errorf("judge server returned status %d", resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read judge response: %w", err)
+		return nil, errors.New("cannot read judge response")
 	}
 	if len(data) > maxResponseBytes {
 		return nil, fmt.Errorf("judge response exceeds %d bytes", maxResponseBytes)
 	}
 	var decoded wireResponse
 	if err := json.Unmarshal(data, &decoded); err != nil {
-		return nil, fmt.Errorf("decode judge response: %w", err)
+		return nil, errors.New("cannot decode judge response")
 	}
 	return decoded.Answers, nil
-}
-
-// statusError turns a non-200 response into an error, preferring the server's
-// {"error": "..."} (Ollama) or {"error": {"message": "..."}} (Karpo / TypeSafe)
-// message.
-func statusError(resp *http.Response) error {
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBytes))
-	var payload struct {
-		Error json.RawMessage `json:"error"`
-	}
-	if json.Unmarshal(data, &payload) == nil && len(payload.Error) > 0 {
-		var flat string
-		if json.Unmarshal(payload.Error, &flat) == nil && flat != "" {
-			return fmt.Errorf("judge server returned status %d: %s", resp.StatusCode, flat)
-		}
-		var nested struct {
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(payload.Error, &nested) == nil && nested.Message != "" {
-			return fmt.Errorf("judge server returned status %d: %s", resp.StatusCode, nested.Message)
-		}
-	}
-	return fmt.Errorf("judge server returned status %d", resp.StatusCode)
 }

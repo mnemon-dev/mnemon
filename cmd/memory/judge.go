@@ -84,10 +84,11 @@ func judgeRecall(query string, resp *search.RecallResponse) {
 	}
 	kept := make([]search.RecallResult, 0, len(resp.Results))
 	for i, r := range resp.Results {
-		relevance := roundScore(scores[questions[i].Name])
-		if relevance < recJudgeMin {
+		score := scores[questions[i].Name]
+		if score < recJudgeMin {
 			continue
 		}
+		relevance := roundScore(score)
 		r.Relevance = &relevance
 		kept = append(kept, r)
 	}
