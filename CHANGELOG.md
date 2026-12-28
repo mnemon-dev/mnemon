@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
+### Added
+
+- **Memory** can use an optional decision model to filter `recall` results with `--judge` and `--judge-min`, or to classify related memories with `remember --judge`. The judge does not create links.
+- **Memory** can use an optional entity extraction model for `remember` and `import`. It keeps only names found in the input and falls back to local heuristics if the model is unavailable. Both model integrations are off by default.
+
+### Changed
+
+- **Memory** keyword search counts matching query terms as it scans each memory, reducing allocations without building a token set for every result.
+- **Horizon** lexical search now recognizes Bengali and Devanagari words. The first writable open of a 1.0.0 database rebuilds the search index in batches. Record versions and citations stay unchanged.
+
+### Fixed
+
+- **Memory** ranks equally scored results consistently and keeps combining marks with their words, avoiding false matches in languages such as Bengali and Hindi.
+- **Memory** preserves the chain of corrections when `forget` or automatic pruning removes an intermediate memory. If updating the links fails, the deletion rolls back.
+- **Index** checks the identity and text order of full messages in local Codex rollouts. Reordered text and swapped message bodies are reported as `modified` even before the next `sync`.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
