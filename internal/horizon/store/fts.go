@@ -8,6 +8,66 @@ import (
 	"time"
 )
 
+const lexicalTokenizer = "ts-v2"
+
+// Old postings can cover every version and still lack whole words. Readers
+// fall back to the in-memory index until a writer resets both derived tables.
+// The normal bounded builder can then resume from any committed batch.
+func (s *Store) openLexicalIndex() error {
+	var tables int
+	if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('lexical_documents','lexical_terms')").Scan(&tables); err != nil {
+		return err
+	}
+	if tables != 2 {
+		return nil
+	}
+	var version string
+	if err := s.db.QueryRow("SELECT value FROM meta WHERE key='tokenizer'").Scan(&version); err != nil {
+		return err
+	}
+	if version == "ts-v1" && !s.readonly {
+		if err := s.resetLegacyLexicalIndex(); err != nil {
+			return err
+		}
+		version = lexicalTokenizer
+	}
+	s.fts = version == lexicalTokenizer
+	return nil
+}
+
+func (s *Store) resetLegacyLexicalIndex() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Recheck under the write lock. Another opener may already have rebuilt it.
+	var version string
+	if err := tx.QueryRow("SELECT value FROM meta WHERE key='tokenizer'").Scan(&version); err != nil {
+		return err
+	}
+	if version == lexicalTokenizer {
+		return nil
+	}
+	if version != "ts-v1" {
+		return errors.New("unexpected lexical tokenizer version")
+	}
+	if _, err := tx.Exec(`INSERT INTO lexical_fts(lexical_fts) VALUES('delete-all');
+DELETE FROM lexical_documents;`); err != nil {
+		return err
+	}
+	res, err := tx.Exec("UPDATE meta SET value=? WHERE key='tokenizer' AND value='ts-v1'", lexicalTokenizer)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n != 1 {
+		return errors.New("lexical tokenizer version did not advance")
+	}
+	return tx.Commit()
+}
+
 func (s *Store) runLexicalWorker(ctx context.Context) {
 	for {
 		select {

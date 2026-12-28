@@ -12,6 +12,77 @@ import (
 	"github.com/mnemon-dev/mnemon/pkg/sessioninput"
 )
 
+func TestResolveJSONLMessageOrderBeforeSync(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, role, record, before, after, quote string
+	}{
+		{
+			"multiline", "user",
+			`{"type":"event_msg","payload":{"type":"user_message","id":"m1","message":"%s"}}`,
+			`verify\npublish`, `publish\nverify`, "verify\npublish",
+		},
+		{
+			"multipart", "user",
+			`{"type":"response_item","payload":{"type":"message","role":"user","id":"m1","content":[%s]}}`,
+			`{"type":"input_text","text":"verify"},{"type":"input_text","text":"publish"}`,
+			`{"type":"input_text","text":"publish"},{"type":"input_text","text":"verify"}`,
+			"verify\npublish",
+		},
+		{
+			"assistant multipart", "assistant",
+			`{"type":"response_item","payload":{"type":"message","role":"assistant","phase":"final_answer","id":"m1","content":[%s]}}`,
+			`{"type":"output_text","text":"checked"},{"type":"output_text","text":"published"}`,
+			`{"type":"output_text","text":"published"},{"type":"output_text","text":"checked"}`,
+			"checked\npublished",
+		},
+		{
+			"repeated line", "user",
+			`{"type":"event_msg","payload":{"type":"user_message","id":"m1","message":"%s"}}`,
+			`one\ntwo\none`, `one\ntwo\ntwo`, "one\ntwo\none",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			write := func(value string) string {
+				user := `{"type":"event_msg","payload":{"type":"user_message","id":"u1","message":"What happened?"}}`
+				assistant := `{"type":"event_msg","payload":{"type":"agent_message","id":"m2","message":"OK."}}`
+				if tc.role == "assistant" {
+					assistant = fmt.Sprintf(tc.record, value)
+				} else {
+					user = fmt.Sprintf(tc.record, value)
+				}
+				return writeFixture(t, dir, "rollout-demo.jsonl", strings.Join([]string{
+					`{"type":"session_meta","payload":{"id":"demo","cwd":"/demo"}}`,
+					`{"type":"event_msg","payload":{"type":"task_started"}}`,
+					user,
+					assistant,
+					`{"type":"event_msg","payload":{"type":"task_complete"}}`,
+				}, "\n")+"\n")
+			}
+			source := write(tc.before)
+			s, err := Open(filepath.Join(dir, "index.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if _, err := Sync(ctx, s, SyncOptions{Sources: []SourceRoot{{Agent: "codex", Roots: []string{source}}}}); err != nil {
+				t.Fatal(err)
+			}
+			req := ResolveRequest{MessageUID: "session://codex/demo#" + tc.role + "/m1", ExpectedSHA256: ContentSHA256(tc.quote)}
+			got, err := s.Resolve(ctx, req)
+			if err != nil || got.Status != "verified" || !got.HashVerified || got.Quote != tc.quote || got.LocatorKind != "jsonl_offset" {
+				t.Fatalf("unchanged: %+v, %v", got, err)
+			}
+			write(tc.after)
+			got, err = s.Resolve(ctx, req)
+			if err != nil || got.Status != "modified" || got.HashVerified {
+				t.Fatalf("edited before sync: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestResolveVerifiesIndexedTextWithoutExposingMaskedSource(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -232,4 +303,48 @@ func TestEnvelopeEchoZeroPollutionAcrossAgentsAndFTSResolve(t *testing.T) {
 			t.Fatalf("resolve %q expected verified=true, got status=%s hashVerified=%v loc=%+v", tc.query, resolved.Status, resolved.HashVerified, resolved.SourceLocator)
 		}
 	}
+}
+
+func TestResolveRolloutChecksMessageIdentity(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	write := func(firstID, first, second string) string {
+		return writeFixture(t, dir, "rollout-demo.jsonl", strings.Join([]string{
+			`{"type":"session_meta","payload":{"id":"demo","cwd":"/demo"}}`,
+			`{"type":"event_msg","payload":{"type":"task_started"}}`,
+			fmt.Sprintf(`{"type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","id":"%s","content":[{"type":"input_text","text":"%s"}]},{"type":"message","role":"user","id":"m2","content":[{"type":"input_text","text":"%s"}]}]}}`, firstID, first, second),
+			fmt.Sprintf(`{"type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","content":[{"type":"input_text","text":"%s"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"%s"}]}]}}`, first, second),
+			`{"type":"event_msg","payload":{"type":"agent_message","message":"Done."}}`,
+			`{"type":"event_msg","payload":{"type":"task_complete"}}`,
+		}, "\n")+"\n")
+	}
+	source := write("m1", "verify", "deploy")
+	s, err := Open(filepath.Join(dir, "index.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := Sync(ctx, s, SyncOptions{Sources: []SourceRoot{{Agent: "codex", Roots: []string{source}}}}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(suffix, text, status string) {
+		t.Helper()
+		got, err := s.Resolve(ctx, ResolveRequest{MessageUID: "session://codex/demo#" + suffix, ExpectedSHA256: ContentSHA256(text)})
+		if err != nil || got.Status != status || got.HashVerified != (status == "verified") {
+			t.Fatalf("%s: want %s, got %+v, %v", suffix, status, got, err)
+		}
+	}
+	check("user/m1", "verify", "verified")
+	check("user/m2", "deploy", "verified")
+	check("user/ordinal-3", "verify", "verified")
+	check("user/ordinal-4", "deploy", "verified")
+	check("assistant/ordinal-5", "Done.", "verified")
+	write("m1", "deploy", "verify")
+	check("user/m1", "verify", "modified")
+	check("user/m2", "deploy", "modified")
+	check("user/ordinal-3", "verify", "modified")
+	check("user/ordinal-4", "deploy", "modified")
+	write("m3", "verify", "deploy")
+	check("user/m1", "verify", "modified")
+	check("user/m2", "deploy", "verified")
 }

@@ -62,6 +62,19 @@ func TestTokenize_SingleCJK(t *testing.T) {
 	}
 }
 
+func TestTokenize_HanRunsNextToWords(t *testing.T) {
+	tokens := Tokenize("the圖Go2新臺灣𠀀Été,文")
+	want := []string{"圖", "go2", "新臺", "臺灣", "灣𠀀", "été", "文"}
+	if len(tokens) != len(want) {
+		t.Fatalf("got %v, want %v", tokens, want)
+	}
+	for _, token := range want {
+		if !tokens[token] {
+			t.Errorf("missing %q in %v", token, tokens)
+		}
+	}
+}
+
 func TestTokenize_MixedEnglishCJK(t *testing.T) {
 	tokens := Tokenize("Go语言很强大")
 	if !tokens["go"] {

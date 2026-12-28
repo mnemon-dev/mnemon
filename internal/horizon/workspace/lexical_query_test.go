@@ -75,3 +75,12 @@ func TestSanitizeLexicalQueryAndAnaphora(t *testing.T) {
 		t.Fatalf("expected recent user context tokens to contain 杭州 and 西湖, got %v (%q)", ctxToks, ctxStr)
 	}
 }
+
+func TestMixedIndicLexicalQuery(t *testing.T) {
+	cleaned := sanitizeLexicalQuery("What is cedar বাংলা बिल्ली 玄鲸?")
+	for _, token := range []string{"cedar", "বাংলা", "बिल्ली", "玄鲸"} {
+		if !slices.Contains(hzstore.Tokens(cleaned), token) {
+			t.Errorf("missing %q in %q", token, cleaned)
+		}
+	}
+}

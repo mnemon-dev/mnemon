@@ -186,6 +186,8 @@ mnemon forget <id>
 如需淘汰已被取代的记忆，先保存新事实，用 `mnemon show <new-id>` 验证，
 再显式执行 `mnemon forget <old-id>`。相似度本身不会授权替换；
 基于容量的自动清理仍独立生效。
+无论哪一种方式移除了 `supersedes` 链中间的记忆，较新的记忆都会直接连到
+较旧的记忆，后者仍保持被取代的状态。
 
 **Remember 标志：**
 
@@ -198,6 +200,7 @@ mnemon forget <id>
 | `--entity-mode` | `merge` | 实体处理模式：`merge`（传入实体 + 自动抽取）、`provided`（只用 `--entities`）、`auto`（只用自动抽取） |
 | `--source` | `user` | 来源：`user`、`agent`、`external` |
 | `--no-diff` | `false` | 跳过重复/冲突检测 |
+| `--judge` | `false` | 用决策模型 judge 对每个语义候选分类（`judgment.relation`：`duplicate`、`supersedes`、`contradicts`、`related`、`unrelated`）；不会创建任何边。需要 `MNEMON_JUDGE_MODEL` |
 
 **Recall 标志：**
 
@@ -210,6 +213,8 @@ mnemon forget <id>
 | `--basic` | `false` | 使用简单 SQL LIKE 匹配代替智能召回 |
 | `--brief` | `false` | 输出仅含短摘要的紧凑 JSON；使用 `mnemon show <id>` 获取选中项全文 |
 | `--excerpt-chars` | `240` | 每条 `--brief` 摘要最多包含的 Unicode 字符数 |
+| `--judge` | `false` | 用决策模型 judge 为结果打分，添加 `relevance` 字段，并丢弃低于 `--judge-min` 的结果。需要 `MNEMON_JUDGE_MODEL`；judge 缺失或失败时在 stderr 输出警告并返回正常结果 |
+| `--judge-min` | `0.5` | 使用 `--judge` 时保留结果所需的最低 judge 相关度（0-1） |
 | `--verbose` | `false` | 输出完整召回响应（signals、meta、时间戳） |
 
 `--cat` 和 `--source` 按存储值精确匹配（区分大小写）；同时指定时须两者都匹配。
@@ -382,6 +387,10 @@ open graph.html
 | `MNEMON_EMBED_API_KEY` | （无） | OpenAI 兼容服务器的 Bearer 令牌 |
 | `MNEMON_EMBED_KEEP_ALIVE` | 30m | 每次请求后 Ollama 保持嵌入模型加载的时长 |
 | `MNEMON_EMBED_DIMENSIONS` | (原生维度) | 嵌入向量维度；可设置截断值（例如 Matryoshka 模型使用 `256`） |
+| `MNEMON_JUDGE_MODEL` | （空 = 禁用） | `--judge` 使用的 System One 模型（`clef`、`clef-flash`、`karpo-decision`、`jev-latest` 等） |
+| `MNEMON_JUDGE_ENDPOINT` | `http://localhost:11434` | System One 基础 URL，请求发往 `{endpoint}/v1/systemone`；云端端点会收到查询以及被判断记忆的文本 |
+| `MNEMON_JUDGE_API_KEY` | （无） | 云端 System One 端点的 Bearer 令牌 |
+| `MNEMON_JUDGE_TIMEOUT` | `15s` | 单次判断的总时间预算（Go duration） |
 | `MNEMON_EXTRACT_MODEL` | （空 = 禁用） | 抽取模型（如 `clairic`）；`remember` 与 `import` 对未带实体的记忆调用它抽取实体，只保留在记忆中完整出现的名称，并以之取代全大写缩写猜测 |
 | `MNEMON_EXTRACT_ENDPOINT` | （无，必填） | 抽取请求 POST 的完整 URL；云端端点会收到这些记忆的全文 |
 | `MNEMON_EXTRACT_API_KEY` | （无） | 抽取端点的 Bearer 令牌 |

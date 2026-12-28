@@ -235,8 +235,21 @@ func (db *DB) DeleteEdge(sourceID string, targetID string, edgeType model.EdgeTy
 	return err
 }
 
-// DeleteEdgesByNode removes all edges referencing a node.
+// DeleteEdgesByNode removes all edges referencing a node. Whatever superseded the
+// node first takes over what the node had superseded, so that dropping the middle
+// of a chain of corrections does not bring the oldest version back into force.
 func (db *DB) DeleteEdgesByNode(nodeID string) error {
+	if _, err := db.execer().Exec(
+		`INSERT INTO edges (source_id, target_id, edge_type, weight, metadata, created_at)
+		 SELECT newer.source_id, older.target_id, 'supersedes', MIN(newer.weight, older.weight),
+		        json_object('created_by', 'auto', 'via', newer.target_id), ?
+		 FROM edges newer JOIN edges older ON older.source_id = newer.target_id
+		 WHERE newer.target_id = ? AND newer.edge_type = 'supersedes' AND older.edge_type = 'supersedes'
+		   AND newer.source_id != older.target_id
+		 ON CONFLICT (source_id, target_id, edge_type) DO NOTHING`,
+		time.Now().UTC().Format(time.RFC3339), nodeID); err != nil {
+		return fmt.Errorf("carry supersession past %s: %w", nodeID, err)
+	}
 	_, err := db.execer().Exec(
 		`DELETE FROM edges WHERE source_id = ? OR target_id = ?`, nodeID, nodeID)
 	return err

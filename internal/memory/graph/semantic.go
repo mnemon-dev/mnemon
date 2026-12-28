@@ -198,10 +198,17 @@ type semanticScore struct {
 }
 
 // semanticTopK performs exact cosine scoring, keeping only the bounded output.
+// The cache is a map, so the ID decides which of several equally similar insights
+// fit under the limit.
 // Filtering active/missing candidates still occurs after selection, preserving
 // the caller's existing fallback and edge-write behavior.
 func semanticTopK(cache EmbedCache, excludeID string, vec []float64, threshold float64, limit int) []semanticScore {
-	best := topk.New(limit, func(a, b semanticScore) bool { return a.similarity > b.similarity })
+	best := topk.New(limit, func(a, b semanticScore) bool {
+		if a.similarity != b.similarity {
+			return a.similarity > b.similarity
+		}
+		return a.id < b.id
+	})
 	for id, other := range cache {
 		if id == excludeID {
 			continue
