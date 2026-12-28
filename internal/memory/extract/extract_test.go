@@ -144,9 +144,10 @@ func TestEntitiesErrorsNameTheFailureWithoutContentOrKey(t *testing.T) {
 		want   string
 	}{
 		{"http status", http.StatusUnauthorized,
-			`{"success":false,"errors":[{"code":10000,"message":"Authentication error"}]}`, "status 401: Authentication error"},
-		{"envelope failure", http.StatusOK, `{"success":false,"errors":[{"message":"model overloaded"}]}`, "reported failure: model overloaded"},
-		{"wrong answer type", http.StatusOK, `{"answers":{"entities":{"type":"text","value":"Zebra"}}}`, `type "text"`},
+			`{"success":false,"errors":[{"code":10000,"message":"bad key k-secret"}]}`, "status 401"},
+		{"envelope failure", http.StatusOK, `{"success":false,"errors":[{"message":"rejected secret plan"}]}`, "reported failure"},
+		{"wrong answer type", http.StatusOK, `{"answers":{"entities":{"type":"secret plan","value":"Zebra"}}}`, "must be a list"},
+		{"flat error", http.StatusBadRequest, `{"error":"secret plan"}`, "status 400"},
 		{"missing answer", http.StatusOK, `{"result":{"answers":{}}}`, `no "entities" answer`},
 	}
 	for _, tc := range cases {

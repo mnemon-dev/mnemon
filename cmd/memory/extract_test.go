@@ -23,7 +23,7 @@ func startExtractServer(t *testing.T, status int, items []string) *atomic.Int32 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
 		if status != http.StatusOK {
-			http.Error(w, `{"success":false,"errors":[{"message":"model unavailable"}]}`, status)
+			http.Error(w, `{"success":false,"errors":[{"message":"rejected Jane Rivera"}]}`, status)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": map[string]any{
@@ -135,7 +135,7 @@ func TestRememberFallsBackToHeuristicsWhenModelFails(t *testing.T) {
 	if !entities["CEO"] || entities["Jane Rivera"] {
 		t.Fatalf("entities = %v; want heuristic extraction", entities)
 	}
-	if !strings.HasPrefix(stderr, "warning: entity extraction unavailable") || strings.Count(stderr, "\n") != 1 {
+	if strings.Contains(stderr, "Jane Rivera") || !strings.HasPrefix(stderr, "warning: entity extraction unavailable") || strings.Count(stderr, "\n") != 1 {
 		t.Fatalf("stderr = %q, want a single warning line", stderr)
 	}
 }

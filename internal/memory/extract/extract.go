@@ -34,8 +34,6 @@ const (
 	MaxEntityBytes = 200
 
 	maxResponseBytes = 1 << 20
-	maxErrorBytes    = 4 << 10
-	maxMessageRunes  = 300
 
 	entitiesField        = "entities"
 	entitiesInstructions = "Every named thing this memory is about: people, organizations, projects, " +
@@ -74,7 +72,7 @@ func NewClient() (*Client, error) {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			timeout = d
 		} else {
-			fmt.Fprintf(os.Stderr, "warning: invalid MNEMON_EXTRACT_TIMEOUT %q, using %s\n", v, DefaultTimeout)
+			fmt.Fprintf(os.Stderr, "warning: invalid MNEMON_EXTRACT_TIMEOUT, using %s\n", DefaultTimeout)
 		}
 	}
 	return &Client{
@@ -142,23 +140,6 @@ type wireResponse struct {
 	wireAnswers
 	Result  *wireAnswers `json:"result"`
 	Success *bool        `json:"success"`
-	Errors  []struct {
-		Message string `json:"message"`
-	} `json:"errors"`
-	Error string `json:"error"`
-}
-
-func (r *wireResponse) message() string {
-	msg := r.Error
-	for _, e := range r.Errors {
-		if msg == "" {
-			msg = e.Message
-		}
-	}
-	if runes := []rune(msg); len(runes) > maxMessageRunes {
-		msg = string(runes[:maxMessageRunes])
-	}
-	return msg
 }
 
 func (c *Client) post(ctx context.Context, content string) ([]string, error) {
@@ -174,7 +155,7 @@ func (c *Client) post(ctx context.Context, content string) ([]string, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("build extraction request: %w", err)
+		return nil, errors.New("cannot build extraction request")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if c.apiKey != "" {
@@ -182,31 +163,31 @@ func (c *Client) post(ctx context.Context, content string) ([]string, error) {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("extraction request: %w", err)
+		// Transport errors can include the endpoint URL and its credentials.
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errors.New("extraction request failed")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		data, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBytes))
-		var payload wireResponse
-		if json.Unmarshal(data, &payload) == nil && payload.message() != "" {
-			return nil, fmt.Errorf("extraction server returned status %d: %s", resp.StatusCode, payload.message())
-		}
+		// Error bodies can echo the memory or credentials. Only report the status.
 		return nil, fmt.Errorf("extraction server returned status %d", resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read extraction response: %w", err)
+		return nil, errors.New("cannot read extraction response")
 	}
 	if len(data) > maxResponseBytes {
 		return nil, fmt.Errorf("extraction response exceeds %d bytes", maxResponseBytes)
 	}
 	var decoded wireResponse
 	if err := json.Unmarshal(data, &decoded); err != nil {
-		return nil, fmt.Errorf("decode extraction response: %w", err)
+		return nil, errors.New("cannot decode extraction response")
 	}
 	if decoded.Success != nil && !*decoded.Success {
-		return nil, fmt.Errorf("extraction server reported failure: %s", decoded.message())
+		return nil, errors.New("extraction server reported failure")
 	}
 	answers := decoded.Answers
 	if decoded.Result != nil {
@@ -217,12 +198,12 @@ func (c *Client) post(ctx context.Context, content string) ([]string, error) {
 		return nil, fmt.Errorf("extraction response has no %q answer", entitiesField)
 	}
 	if answer.Type != "list" {
-		return nil, fmt.Errorf("extraction answer %q has type %q, want list", entitiesField, answer.Type)
+		return nil, fmt.Errorf("extraction answer %q must be a list", entitiesField)
 	}
 	var items []string
 	if len(answer.Value) > 0 && string(answer.Value) != "null" {
 		if err := json.Unmarshal(answer.Value, &items); err != nil {
-			return nil, fmt.Errorf("decode extraction list: %w", err)
+			return nil, errors.New("cannot decode extraction list")
 		}
 	}
 	return items, nil
