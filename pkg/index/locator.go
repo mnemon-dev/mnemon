@@ -76,11 +76,11 @@ func (s *Store) Resolve(ctx context.Context, req ResolveRequest) (ResolveResult,
 			return docRes, nil
 		}
 	}
-	var locJSON string
+	var locJSON, nativeID string
 	var srcPath sql.NullString
 	var ord int
-	err := s.db.QueryRowContext(ctx, `SELECT m.session_uid,s.agent,s.cwd,s.device_id,s.store_id,m.ordinal,m.role,m.created_at,m.dialogue_text,m.byte_len,m.content_sha256,m.locator_kind,m.source_locator,f.path FROM idx_messages m JOIN idx_sessions s ON s.session_uid=m.session_uid LEFT JOIN idx_files f ON f.file_id=m.source_file_id WHERE m.message_uid=?`, req.MessageUID).Scan(
-		&res.SessionUID, &res.Agent, &res.CWD, &res.DeviceID, &res.StoreID, &ord, &res.Role, &res.CreatedAt, &res.FullText, &res.ByteLen, &res.ContentSHA256, &res.LocatorKind, &locJSON, &srcPath)
+	err := s.db.QueryRowContext(ctx, `SELECT m.session_uid,s.agent,s.cwd,s.device_id,s.store_id,m.ordinal,m.native_msg_id,m.role,m.created_at,m.dialogue_text,m.byte_len,m.content_sha256,m.locator_kind,m.source_locator,f.path FROM idx_messages m JOIN idx_sessions s ON s.session_uid=m.session_uid LEFT JOIN idx_files f ON f.file_id=m.source_file_id WHERE m.message_uid=?`, req.MessageUID).Scan(
+		&res.SessionUID, &res.Agent, &res.CWD, &res.DeviceID, &res.StoreID, &ord, &nativeID, &res.Role, &res.CreatedAt, &res.FullText, &res.ByteLen, &res.ContentSHA256, &res.LocatorKind, &locJSON, &srcPath)
 	if err == sql.ErrNoRows {
 		if !strings.HasPrefix(req.MessageUID, "docsec:") {
 			if docRes, ok, derr := s.resolveDocSection(ctx, req); derr != nil {
@@ -122,7 +122,7 @@ func (s *Store) Resolve(ctx context.Context, req ResolveRequest) (ResolveResult,
 		if missing {
 			verified, missingFile = false, true
 		} else if ok {
-			line, matches := verifyJSONLQuote(rawLine, res.Quote)
+			line, matches := verifyJSONLQuote(rawLine, nativeID, &res)
 			res.RawSourceLine = line
 			verified = verified && matches
 		} else {
@@ -441,7 +441,8 @@ func readJSONLByteRange(path string, loc map[string]any) (string, bool) {
 	return strings.TrimSpace(string(buf[:n])), n > 0 && (err == nil || err == io.EOF)
 }
 
-func verifyJSONLQuote(rawLine, quote string) (string, bool) {
+func verifyJSONLQuote(rawLine, nativeID string, res *ResolveResult) (string, bool) {
+	quote := res.Quote
 	var parsed any
 	if json.Unmarshal([]byte(rawLine), &parsed) != nil {
 		return "", false
@@ -467,6 +468,14 @@ func verifyJSONLQuote(rawLine, quote string) (string, bool) {
 		}
 	}
 	collect(parsed)
+	if res.StartByte == 0 && res.EndByte == len(res.FullText) {
+		line, _ := parsed.(map[string]any)
+		position, _ := res.SourceLocator["lineRecord"].(float64)
+		want := sessioninput.Record{NativeMsgID: nativeID, Role: res.Role, Content: quote}
+		if matches, supported := sessioninput.MatchIndexedJSONLMessage(res.Agent, line, want, int(position)); supported {
+			return rawLine, matches
+		}
+	}
 	contains := func(part string) bool {
 		for _, text := range values {
 			if strings.Contains(text, part) {

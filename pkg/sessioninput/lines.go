@@ -491,6 +491,56 @@ func (r *lineReader) junie(o obj) {
 	}
 }
 
+// MatchIndexedJSONLMessage checks a full message against a single decoded line.
+// The second result distinguishes unsupported layouts from a changed message.
+// lineRecord is the one-based position within a multi-message line, if known.
+func MatchIndexedJSONLMessage(format string, line map[string]any, want Record, lineRecord int) (matches, supported bool) {
+	f := registry[format]
+	if f.Family != "rollout" {
+		return false, false
+	}
+	// Replay only the located record, including pre-session_meta rollouts.
+	// A user message normally stays pending until a later turn boundary.
+	s := scan{format: f, streams: make(map[string]*transcript)}
+	r := lineReader{s: &s, legacyCodex: true}
+	if r.accept(line) != nil || r.finish() != nil {
+		return false, true
+	}
+	r.t.commit()
+	session := r.t.sessionWithOptions(format, "", ReadOptions{NoSplit: true, FinalRepliesOnly: true})
+	// A history mutation can contain several messages with the same role.
+	// Match the indexed ID before comparing text. For anonymous messages the
+	// reader assigns session-wide ordinals, which restart on single-line replay.
+	// For older locators with no position, reject ambiguous matches.
+	isOrdinal := func(id string) bool {
+		suffix, ok := strings.CutPrefix(id, "ordinal-")
+		if !ok {
+			return false
+		}
+		n, err := strconv.Atoi(suffix)
+		return err == nil && n > 0 && suffix == strconv.Itoa(n)
+	}
+	anonymous := isOrdinal(want.NativeMsgID)
+	found := false
+	for i, record := range session.Records {
+		if record.Role != want.Role {
+			continue
+		}
+		if anonymous && isOrdinal(record.NativeMsgID) {
+			if lineRecord > 0 && lineRecord != i+1 {
+				continue
+			}
+			if found || record.Content != want.Content {
+				return false, true
+			}
+			found = true
+		} else if record.NativeMsgID == want.NativeMsgID {
+			return record.Content == want.Content, true
+		}
+	}
+	return found, true
+}
+
 // Codex emits several projections of each turn. Prefer completed structured
 // items, then response items, then legacy UI events, independently for each
 // role. Preserve authored ordering when a legacy file spans several turns.
