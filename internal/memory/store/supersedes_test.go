@@ -111,6 +111,48 @@ func TestForgetChainMiddleKeepsExplicitLinkAndAddsNoSelfEdge(t *testing.T) {
 	}
 }
 
+func TestForgetChainMiddleRollsBackOnEdgeFailure(t *testing.T) {
+	for _, failure := range []struct{ name, event string }{
+		{"bridge", "INSERT"},
+		{"cleanup", "DELETE"},
+	} {
+		t.Run(failure.name, func(t *testing.T) {
+			db := testDB(t)
+			for _, id := range []string{"oldest", "middle", "newest"} {
+				if err := db.InsertInsight(makeInsight(id, "departure time", 3)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			insertSupersedes(t, db, "middle", "oldest", "first correction")
+			insertSupersedes(t, db, "newest", "middle", "second correction")
+			if _, err := db.Conn().Exec(`CREATE TRIGGER reject_edge BEFORE ` + failure.event + ` ON edges
+				BEGIN SELECT RAISE(ABORT, 'edge failure'); END`); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SoftDeleteInsight("middle"); err == nil || !strings.Contains(err.Error(), "edge failure") {
+				t.Fatalf("expected an edge failure, got %v", err)
+			}
+			if _, err := db.GetInsightByID("middle"); err != nil {
+				t.Fatalf("failed deletion hid the middle insight: %v", err)
+			}
+			edges, err := db.GetAllEdges()
+			if err != nil || len(edges) != 2 {
+				t.Fatalf("expected the original two edges, got %v, %v", edges, err)
+			}
+			if _, err := db.Conn().Exec("DROP TRIGGER reject_edge"); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.InTransaction(func() error { return db.SoftDeleteInsight("middle") }); err != nil {
+				t.Fatalf("retry in caller transaction: %v", err)
+			}
+			edges, err = db.GetAllEdges()
+			if err != nil || len(edges) != 1 || edges[0].SourceID != "newest" || edges[0].TargetID != "oldest" {
+				t.Fatalf("expected only newest→oldest after retry, got %v, %v", edges, err)
+			}
+		})
+	}
+}
+
 func TestGetSupersededIDsIgnoresExistingSelfEdges(t *testing.T) {
 	db := testDB(t)
 	for _, id := range []string{"self", "stale", "fresh"} {
