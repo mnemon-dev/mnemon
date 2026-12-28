@@ -3,7 +3,9 @@ package search
 import (
 	"container/heap"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -284,9 +286,10 @@ func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string,
 		viaMap[id] = a.via
 	}
 
-	// Step 3: Beam search from each anchor
-	for id, a := range anchorMap {
-		cache.beamSearchFromAnchor(id, a.score, params, scoreMap, viaMap)
+	// Step 3: Beam search from each anchor, in a fixed order: of two equally good
+	// paths to an insight, the first one found names its edge type.
+	for _, id := range slices.Sorted(maps.Keys(anchorMap)) {
+		cache.beamSearchFromAnchor(id, anchorMap[id].score, params, scoreMap, viaMap)
 	}
 
 	traversedCount := len(scoreMap)
@@ -406,11 +409,17 @@ func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string,
 		})
 	}
 
+	// The candidates come out of a map, so the ID settles what score and
+	// importance leave open: the same query on the same store ranks the same way.
 	sort.Slice(results, func(i, j int) bool {
-		if results[i].Score != results[j].Score {
-			return results[i].Score > results[j].Score
+		a, b := results[i], results[j]
+		if a.Score != b.Score {
+			return a.Score > b.Score
 		}
-		return results[i].Insight.Importance > results[j].Insight.Importance
+		if a.Insight.Importance != b.Insight.Importance {
+			return a.Insight.Importance > b.Insight.Importance
+		}
+		return a.Insight.ID < b.Insight.ID
 	})
 
 	if limit > 0 && len(results) > limit {
@@ -442,18 +451,16 @@ func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string,
 
 // causalTopologicalSort reorders results so that causes appear before effects.
 // It uses causal edges to build a DAG among the result set, then applies
-// Kahn's algorithm. Nodes without causal ordering retain their score-based position.
+// Kahn's algorithm. Nodes without causal ordering retain their place in the ranking.
 func causalTopologicalSort(db *store.DB, results []RecallResult) []RecallResult {
 	if len(results) <= 1 {
 		return results
 	}
 
-	// Build a set of IDs in the result set for quick lookup
-	idSet := make(map[string]bool, len(results))
-	idToResult := make(map[string]RecallResult, len(results))
-	for _, r := range results {
-		idSet[r.Insight.ID] = true
-		idToResult[r.Insight.ID] = r
+	// Look up a result's place in the ranking by ID
+	place := make(map[string]int, len(results))
+	for i, r := range results {
+		place[r.Insight.ID] = i
 	}
 
 	// Build DAG from causal edges: source → target means source causes target
@@ -470,30 +477,31 @@ func causalTopologicalSort(db *store.DB, results []RecallResult) []RecallResult 
 			continue
 		}
 		for _, e := range edges {
-			if idSet[e.TargetID] {
+			if _, ok := place[e.TargetID]; ok {
 				adj[e.SourceID] = append(adj[e.SourceID], e.TargetID)
 				inDegree[e.TargetID]++
 			}
 		}
 	}
 
-	// Kahn's algorithm with score-based tie-breaking via max-heap
-	pq := &kahnMaxHeap{}
-	for _, r := range results {
+	// Kahn's algorithm: of the insights that are free, the first in the ranking
+	// comes first
+	pq := &kahnHeap{}
+	for i, r := range results {
 		if inDegree[r.Insight.ID] == 0 {
-			heap.Push(pq, kahnItem{id: r.Insight.ID, score: idToResult[r.Insight.ID].Score})
+			heap.Push(pq, i)
 		}
 	}
 
 	ordered := make([]RecallResult, 0, len(results))
 	for pq.Len() > 0 {
-		item := heap.Pop(pq).(kahnItem)
-		ordered = append(ordered, idToResult[item.id])
+		r := results[heap.Pop(pq).(int)]
+		ordered = append(ordered, r)
 
-		for _, target := range adj[item.id] {
+		for _, target := range adj[r.Insight.ID] {
 			inDegree[target]--
 			if inDegree[target] == 0 {
-				heap.Push(pq, kahnItem{id: target, score: idToResult[target].Score})
+				heap.Push(pq, place[target])
 			}
 		}
 	}
@@ -610,20 +618,14 @@ func (h *beamHeap) Pop() interface{} {
 	return item
 }
 
-// kahnItem is a node in Kahn's topological sort priority queue.
-type kahnItem struct {
-	id    string
-	score float64
-}
+// kahnHeap implements a min-heap of places in the ranking for Kahn's algorithm.
+type kahnHeap []int
 
-// kahnMaxHeap implements a max-heap for Kahn's algorithm (highest score first).
-type kahnMaxHeap []kahnItem
-
-func (h kahnMaxHeap) Len() int            { return len(h) }
-func (h kahnMaxHeap) Less(i, j int) bool  { return h[i].score > h[j].score }
-func (h kahnMaxHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *kahnMaxHeap) Push(x interface{}) { *h = append(*h, x.(kahnItem)) }
-func (h *kahnMaxHeap) Pop() interface{} {
+func (h kahnHeap) Len() int            { return len(h) }
+func (h kahnHeap) Less(i, j int) bool  { return h[i] < h[j] }
+func (h kahnHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
+func (h *kahnHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+func (h *kahnHeap) Pop() interface{} {
 	old := *h
 	n := len(old)
 	item := old[n-1]
@@ -637,11 +639,20 @@ type vectorHit struct {
 	similarity float64
 }
 
-// vectorHitMinHeap implements a min-heap for top-k vector search (lowest similarity at root).
+// worse reports whether h ranks below other. The hits come out of a map, so the
+// ID decides between equal similarities.
+func (h vectorHit) worse(other vectorHit) bool {
+	if h.similarity != other.similarity {
+		return h.similarity < other.similarity
+	}
+	return h.id > other.id
+}
+
+// vectorHitMinHeap implements a min-heap for top-k vector search (worst hit at root).
 type vectorHitMinHeap []vectorHit
 
 func (h vectorHitMinHeap) Len() int            { return len(h) }
-func (h vectorHitMinHeap) Less(i, j int) bool  { return h[i].similarity < h[j].similarity }
+func (h vectorHitMinHeap) Less(i, j int) bool  { return h[i].worse(h[j]) }
 func (h vectorHitMinHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
 func (h *vectorHitMinHeap) Push(x interface{}) { *h = append(*h, x.(vectorHit)) }
 func (h *vectorHitMinHeap) Pop() interface{} {
@@ -665,10 +676,11 @@ func vectorSearchFromScores(similarities map[string]float64, limit int) []vector
 		if sim <= 0.1 {
 			continue
 		}
+		hit := vectorHit{id: id, similarity: sim}
 		if limit <= 0 || h.Len() < limit {
-			heap.Push(h, vectorHit{id: id, similarity: sim})
-		} else if sim > (*h)[0].similarity {
-			(*h)[0] = vectorHit{id: id, similarity: sim}
+			heap.Push(h, hit)
+		} else if (*h)[0].worse(hit) {
+			(*h)[0] = hit
 			heap.Fix(h, 0)
 		}
 	}

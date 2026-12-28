@@ -186,8 +186,15 @@ func (db *DB) QueryInsights(f QueryFilter) ([]*model.Insight, error) {
 	return scanInsights(rows)
 }
 
-// SoftDeleteInsight sets deleted_at on an insight and removes all associated edges.
+// SoftDeleteInsight marks the insight deleted and rewires its edges atomically.
 func (db *DB) SoftDeleteInsight(id string) error {
+	if db.tx != nil {
+		return db.softDeleteInsight(id)
+	}
+	return db.InTransaction(func() error { return db.softDeleteInsight(id) })
+}
+
+func (db *DB) softDeleteInsight(id string) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	res, err := db.execer().Exec(
 		`UPDATE insights SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
