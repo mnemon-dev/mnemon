@@ -59,7 +59,7 @@ print(hit["contentSha256"])
 
 使用引文前请同时检查 `status` 和 `hashVerified`。即使命令执行成功，也可能返回 `modified` 或 `missing`。
 
-回读本地 Codex JSONL 文件中的完整消息时，`resolve` 会按顺序核对当前文本。即使尚未再次运行 `sync`，调换行或文本块的顺序也会返回 `modified`。
+回读本地 Codex JSONL 文件中的完整消息时，`resolve` 会核对消息 ID、角色和正文顺序。即使尚未再次运行 `sync`，调换行序或交换两条消息的正文也会返回 `modified`。同一行包含多条消息时，索引会记录无 ID 消息在行内的位置。旧索引如果无法区分同一行里的无 ID 消息，可能返回 `modified`。
 
 ## 命令速查
 

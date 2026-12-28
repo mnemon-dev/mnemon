@@ -304,3 +304,47 @@ func TestEnvelopeEchoZeroPollutionAcrossAgentsAndFTSResolve(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveRolloutChecksMessageIdentity(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	write := func(firstID, first, second string) string {
+		return writeFixture(t, dir, "rollout-demo.jsonl", strings.Join([]string{
+			`{"type":"session_meta","payload":{"id":"demo","cwd":"/demo"}}`,
+			`{"type":"event_msg","payload":{"type":"task_started"}}`,
+			fmt.Sprintf(`{"type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","id":"%s","content":[{"type":"input_text","text":"%s"}]},{"type":"message","role":"user","id":"m2","content":[{"type":"input_text","text":"%s"}]}]}}`, firstID, first, second),
+			fmt.Sprintf(`{"type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","content":[{"type":"input_text","text":"%s"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"%s"}]}]}}`, first, second),
+			`{"type":"event_msg","payload":{"type":"agent_message","message":"Done."}}`,
+			`{"type":"event_msg","payload":{"type":"task_complete"}}`,
+		}, "\n")+"\n")
+	}
+	source := write("m1", "verify", "deploy")
+	s, err := Open(filepath.Join(dir, "index.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := Sync(ctx, s, SyncOptions{Sources: []SourceRoot{{Agent: "codex", Roots: []string{source}}}}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(suffix, text, status string) {
+		t.Helper()
+		got, err := s.Resolve(ctx, ResolveRequest{MessageUID: "session://codex/demo#" + suffix, ExpectedSHA256: ContentSHA256(text)})
+		if err != nil || got.Status != status || got.HashVerified != (status == "verified") {
+			t.Fatalf("%s: want %s, got %+v, %v", suffix, status, got, err)
+		}
+	}
+	check("user/m1", "verify", "verified")
+	check("user/m2", "deploy", "verified")
+	check("user/ordinal-3", "verify", "verified")
+	check("user/ordinal-4", "deploy", "verified")
+	check("assistant/ordinal-5", "Done.", "verified")
+	write("m1", "deploy", "verify")
+	check("user/m1", "verify", "modified")
+	check("user/m2", "deploy", "modified")
+	check("user/ordinal-3", "verify", "modified")
+	check("user/ordinal-4", "deploy", "modified")
+	write("m3", "verify", "deploy")
+	check("user/m1", "verify", "modified")
+	check("user/m2", "deploy", "verified")
+}

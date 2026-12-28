@@ -658,7 +658,11 @@ func projectSession(s sessioninput.Session, locKind, lifeState string) SessionIn
 	if len(s.Parents) > 0 {
 		si.ParentSessionUID, si.ParentRelation = s.Format+":"+s.Parents[0].SessionID, s.Parents[0].Relation
 	}
+	lineStart := 0
 	for idx, rec := range s.Records {
+		if rec.LineNo != s.Records[lineStart].LineNo {
+			lineStart = idx
+		}
 		var locMap map[string]any
 		if rec.ByteOffset > 0 || rec.ByteLen > 0 || rec.LineNo > 0 {
 			locMap = map[string]any{}
@@ -667,6 +671,10 @@ func projectSession(s sessioninput.Session, locKind, lifeState string) SessionIn
 			}
 			if rec.LineNo > 0 {
 				locMap["lineNo"] = rec.LineNo
+				sharedLine := idx > lineStart || idx+1 < len(s.Records) && s.Records[idx+1].LineNo == rec.LineNo
+				if sharedLine && locKind == "jsonl_offset" && strings.HasPrefix(rec.NativeMsgID, "ordinal-") {
+					locMap["lineRecord"] = idx - lineStart + 1
+				}
 			}
 		}
 		si.Messages = append(si.Messages, MessageInput{
