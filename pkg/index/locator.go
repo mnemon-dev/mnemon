@@ -122,7 +122,7 @@ func (s *Store) Resolve(ctx context.Context, req ResolveRequest) (ResolveResult,
 		if missing {
 			verified, missingFile = false, true
 		} else if ok {
-			line, matches := verifyJSONLQuote(rawLine, res.Quote)
+			line, matches := verifyJSONLQuote(rawLine, res.Quote, res.Agent, res.Role, sb == 0 && eb == len(res.FullText))
 			res.RawSourceLine = line
 			verified = verified && matches
 		} else {
@@ -441,7 +441,7 @@ func readJSONLByteRange(path string, loc map[string]any) (string, bool) {
 	return strings.TrimSpace(string(buf[:n])), n > 0 && (err == nil || err == io.EOF)
 }
 
-func verifyJSONLQuote(rawLine, quote string) (string, bool) {
+func verifyJSONLQuote(rawLine, quote, agent, role string, fullMessage bool) (string, bool) {
 	var parsed any
 	if json.Unmarshal([]byte(rawLine), &parsed) != nil {
 		return "", false
@@ -467,6 +467,12 @@ func verifyJSONLQuote(rawLine, quote string) (string, bool) {
 		}
 	}
 	collect(parsed)
+	if fullMessage {
+		line, _ := parsed.(map[string]any)
+		if matches, supported := sessioninput.MatchIndexedJSONLMessage(agent, role, line, quote); supported {
+			return rawLine, matches
+		}
+	}
 	contains := func(part string) bool {
 		for _, text := range values {
 			if strings.Contains(text, part) {

@@ -59,6 +59,8 @@ print(hit["contentSha256"])
 
 Check both `status` and `hashVerified` before using the quote. A successful command can still report `modified` or `missing`.
 
+For a full message in a local Codex JSONL rollout, `resolve` checks the current text in order. Reordering lines or text blocks returns `modified` even before the next `sync`.
+
 ## Command guide
 
 | Command | Input and behavior |
