@@ -109,6 +109,7 @@ func TestKeywordScoreCacheMatchesIndependentScoring(t *testing.T) {
 	insights := []*model.Insight{
 		{ID: "content", Content: "查询 SQLite", Tags: []string{"性能"}, Entities: []string{"ProjectX"}},
 		{ID: "boundaries", Content: "查", Tags: []string{"询"}, Entities: []string{"SQLite"}},
+		{ID: "repeat", Content: "SQLite查查询", Tags: []string{"sqlite", "查询"}, Entities: []string{"SQLite"}},
 		{ID: "none", Content: "unrelated"},
 	}
 	for _, query := range []string{"SQLite 查询 性能 ProjectX", "the and", "", "查询"} {

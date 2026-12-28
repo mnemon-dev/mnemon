@@ -4,6 +4,7 @@ import (
 	"container/heap"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mnemon-dev/mnemon/internal/memory/model"
 )
@@ -49,14 +50,27 @@ func keywordSearchCached(insights []*model.Insight, query string, limit int, sco
 		return nil
 	}
 
+	// Mark only query tokens, once per row across all its fields. Row numbers
+	// start at one so zero means the token has never matched.
+	last := make(map[string]int, len(queryTokens))
+	for token := range queryTokens {
+		last[token] = 0
+	}
 	h := &scoredHeap{}
-	for _, ins := range insights {
-		contentTokens := insightTokens(ins)
+	for i, ins := range insights {
 		intersection := 0
-		for t := range queryTokens {
-			if contentTokens[t] {
+		match := func(token string) {
+			if row, ok := last[token]; ok && row != i+1 {
+				last[token] = i + 1
 				intersection++
 			}
+		}
+		visitTokens(ins.Content, match)
+		for _, tag := range ins.Tags {
+			visitTokens(tag, match)
+		}
+		for _, entity := range ins.Entities {
+			visitTokens(entity, match)
 		}
 		score := float64(intersection) / float64(len(queryTokens))
 		if scoreCache != nil {
@@ -80,18 +94,6 @@ func keywordSearchCached(insights []*model.Insight, query string, limit int, sco
 		result[i] = heap.Pop(h).(ScoredInsight)
 	}
 	return result
-}
-
-// insightTokens returns the combined token set from an insight's content, tags, and entities.
-func insightTokens(ins *model.Insight) map[string]bool {
-	tokens := Tokenize(ins.Content)
-	for _, tag := range ins.Tags {
-		addTokens(tokens, tag)
-	}
-	for _, ent := range ins.Entities {
-		addTokens(tokens, ent)
-	}
-	return tokens
 }
 
 // stopwords contains common English words that are filtered from token sets
@@ -119,64 +121,49 @@ var stopwords = map[string]bool{
 // character bigrams. Common English stopwords are excluded.
 func Tokenize(text string) map[string]bool {
 	tokens := make(map[string]bool)
-	addTokens(tokens, text)
+	visitTokens(text, func(token string) {
+		if !stopwords[token] && !tokens[token] {
+			tokens[strings.Clone(token)] = true
+		}
+	})
 	return tokens
 }
 
-// addTokens merges one text into an existing token set. Each field is processed
-// separately so CJK bigrams never span content/tag/entity boundaries.
-func addTokens(tokens map[string]bool, text string) {
+// visitTokens yields substrings of one field synchronously, including repeats
+// and stopwords. A keyword query already excludes stopwords. Only Tokenize
+// needs to retain the strings beyond the visit.
+func visitTokens(text string, yield func(string)) {
 	text = strings.ToLower(text)
-
-	var word strings.Builder
-	var cjkBuf []rune
-
-	for _, r := range text {
-		if unicode.Is(unicode.Han, r) {
-			if word.Len() > 0 {
-				w := word.String()
-				if !stopwords[w] {
-					tokens[w] = true
-				}
-				word.Reset()
-			}
-			cjkBuf = append(cjkBuf, r)
-		} else {
-			if len(cjkBuf) > 0 {
-				flushCJK(cjkBuf, tokens)
-				cjkBuf = cjkBuf[:0]
-			}
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				word.WriteRune(r)
+	start, previousHan := -1, -1
+	flush := func(end int) {
+		if start >= 0 && (previousHan < 0 || previousHan == start) {
+			yield(text[start:end])
+		}
+		start, previousHan = -1, -1
+	}
+	for i, r := range text {
+		if r >= utf8.RuneSelf && unicode.Is(unicode.Han, r) {
+			if previousHan < 0 {
+				flush(i)
+				start = i
 			} else {
-				if word.Len() > 0 {
-					w := word.String()
-					if !stopwords[w] {
-						tokens[w] = true
-					}
-					word.Reset()
-				}
+				yield(text[previousHan : i+utf8.RuneLen(r)])
 			}
+			previousHan = i
+			continue
+		}
+		if previousHan >= 0 {
+			flush(i)
+		}
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if start < 0 {
+				start = i
+			}
+		} else {
+			flush(i)
 		}
 	}
-	if word.Len() > 0 {
-		w := word.String()
-		if !stopwords[w] {
-			tokens[w] = true
-		}
-	}
-	if len(cjkBuf) > 0 {
-		flushCJK(cjkBuf, tokens)
-	}
-}
-
-func flushCJK(buf []rune, tokens map[string]bool) {
-	for j := 0; j < len(buf)-1; j++ {
-		tokens[string(buf[j:j+2])] = true
-	}
-	if len(buf) == 1 {
-		tokens[string(buf)] = true
-	}
+	flush(len(text))
 }
 
 // JaccardSimilarity computes token-set Jaccard similarity: |A∩B| / |A∪B|.
