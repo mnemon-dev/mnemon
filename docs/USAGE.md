@@ -436,6 +436,10 @@ Nodes are colored by category (decision, fact, insight, preference, context); ed
 | `MNEMON_JUDGE_ENDPOINT` | `http://localhost:11434` | System One base URL; requests go to `{endpoint}/v1/systemone` |
 | `MNEMON_JUDGE_API_KEY` | (none) | Bearer token for cloud System One endpoints |
 | `MNEMON_JUDGE_TIMEOUT` | `15s` | Total time budget for one judgment (Go duration) |
+| `MNEMON_EXTRACT_MODEL` | (empty = disabled) | System One extraction model (`clairic`) that `remember` and `import` ask for the entities of memories stored without any |
+| `MNEMON_EXTRACT_ENDPOINT` | (none, required) | Full URL that extraction requests are POSTed to |
+| `MNEMON_EXTRACT_API_KEY` | (none) | Bearer token for the extraction endpoint |
+| `MNEMON_EXTRACT_TIMEOUT` | `15s` | Time budget for one extraction (Go duration) |
 | `MNEMON_MAX_INSIGHTS` | `1000` | Active-insight ceiling before auto-pruning starts; `0` disables auto-pruning |
 | `MNEMON_AUTO_PRUNE_MIN_AGE` | `24h` | Minimum age before automatic pruning; accepts durations such as `24h`, integer days such as `7d`, or `0` to disable the grace period |
 
@@ -445,6 +449,14 @@ machine. Pointing `MNEMON_JUDGE_ENDPOINT` at a cloud provider sends the recall
 query and the text of the judged memories (each clipped to about 1200
 characters) to that provider. Questions are sent in requests of at most 16, each
 repeating the same state.
+
+`MNEMON_EXTRACT_MODEL` sends one request per memory stored without entities,
+with the full memory text as `state` and one `list` field named `entities`. For
+Clairic on Cloudflare Workers AI the endpoint is
+`https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/run/@cf/cloudflare/clairic`.
+Only names found in the memory as whole tokens are kept, and they replace the
+all-caps acronym guess. On failure mnemon warns once on stderr and falls back to
+heuristic extraction.
 
 Auto-prune may temporarily leave the active count above the ceiling when every
 eligible insight is still inside the grace period. Age is measured from local

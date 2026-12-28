@@ -391,6 +391,10 @@ open graph.html
 | `MNEMON_JUDGE_ENDPOINT` | `http://localhost:11434` | System One 基础 URL，请求发往 `{endpoint}/v1/systemone`；云端端点会收到查询以及被判断记忆的文本 |
 | `MNEMON_JUDGE_API_KEY` | （无） | 云端 System One 端点的 Bearer 令牌 |
 | `MNEMON_JUDGE_TIMEOUT` | `15s` | 单次判断的总时间预算（Go duration） |
+| `MNEMON_EXTRACT_MODEL` | （空 = 禁用） | 抽取模型（如 `clairic`）；`remember` 与 `import` 对未带实体的记忆调用它抽取实体，只保留在记忆中完整出现的名称，并以之取代全大写缩写猜测 |
+| `MNEMON_EXTRACT_ENDPOINT` | （无，必填） | 抽取请求 POST 的完整 URL；云端端点会收到这些记忆的全文 |
+| `MNEMON_EXTRACT_API_KEY` | （无） | 抽取端点的 Bearer 令牌 |
+| `MNEMON_EXTRACT_TIMEOUT` | `15s` | 单次抽取的时间预算（Go duration） |
 | `MNEMON_MAX_INSIGHTS` | `1000` | 触发自动清理的活跃洞察数量上限；设为 `0` 可关闭自动清理 |
 | `MNEMON_AUTO_PRUNE_MIN_AGE` | `24h` | 可被自动清理前的最短存活时间；支持 `24h`、整数天 `7d`，设为 `0` 可关闭保护期 |
 
