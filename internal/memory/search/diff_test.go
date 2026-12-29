@@ -266,3 +266,23 @@ func TestDiff_NegationInEmbeddingDuplicate(t *testing.T) {
 		t.Fatalf("suggestion = %s, want CONFLICT", result.Suggestion)
 	}
 }
+
+func TestDiff_ShortAndReversedCorrectionsConflict(t *testing.T) {
+	tests := []struct {
+		existing, newText string
+		want              DiffSuggestion
+	}{
+		// "not" alone makes a short text more than a quarter longer.
+		{"SSH is allowed", "SSH is not allowed", DiffConflict},
+		{"We switched from Redis to PostgreSQL", "We switched from PostgreSQL to Redis", DiffConflict},
+		// Restatements stay duplicates whatever vocabulary they contain.
+		{"The API no longer supports XML", "API no longer supports XML.", DiffDuplicate},
+		{"We switched from Redis to PostgreSQL", "we switched from Redis to PostgreSQL!", DiffDuplicate},
+	}
+	for _, tt := range tests {
+		got := Diff([]*model.Insight{{ID: "existing", Content: tt.existing}}, tt.newText, DiffOptions{}).Suggestion
+		if got != tt.want {
+			t.Errorf("%q after %q = %s, want %s", tt.newText, tt.existing, got, tt.want)
+		}
+	}
+}

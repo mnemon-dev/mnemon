@@ -279,3 +279,15 @@ func TestGetWeights_UnknownFallsBackToGeneral(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectIntent_QuotedEnglishCueInOtherLanguage(t *testing.T) {
+	for query, want := range map[string]Intent{
+		"Qu’est-ce que le champ \"when\" ?":        IntentEntity,
+		"Warum heißt das Feld `date`?":             IntentWhy,
+		"Pourquoi PostgreSQL, before the release?": IntentGeneral,
+	} {
+		if got := DetectIntent(query); got != want {
+			t.Errorf("DetectIntent(%q) = %q, want %q", query, got, want)
+		}
+	}
+}
