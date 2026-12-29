@@ -57,13 +57,15 @@ export function useQuery<T>(
     if (!url) return;
     let disposed = false;
     let busy = false;
+    // Polling fetches the first page only, so it stops once more are loaded.
+    let extended = false;
     let cursor =
       retainedCursor.current.key === url ? retainedCursor.current.value : "";
     let timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | undefined;
     const schedule = () => {
       clearTimeout(timer);
-      if (!disposed && document.visibilityState !== "hidden")
+      if (!disposed && !extended && document.visibilityState !== "hidden")
         timer = setTimeout(() => void run(), 15_000);
     };
     const run = async (append = false) => {
@@ -84,6 +86,7 @@ export function useQuery<T>(
       try {
         const data = await fetchJSON<T>(endpoint, controller.signal);
         if (disposed) return;
+        extended = append;
         cursor = (data as Paged).next_cursor || "";
         retainedCursor.current = { key: url, value: cursor };
         setState((previous) => {
@@ -135,7 +138,7 @@ export function useQuery<T>(
     };
     const onVisibility = () => {
       clearTimeout(timer);
-      if (document.visibilityState !== "hidden") void run();
+      if (!extended && document.visibilityState !== "hidden") void run();
     };
     document.addEventListener("visibilitychange", onVisibility);
     void run();

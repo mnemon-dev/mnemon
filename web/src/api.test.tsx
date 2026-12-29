@@ -189,6 +189,40 @@ describe("scope-safe live requests", () => {
     );
     expect(fetcher.mock.calls[3][0]).toBe("/list?limit=24&cursor=fresh-cursor");
   });
+  it("keeps loaded pages instead of polling over them", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        response({ items: [{ id: "one" }], next_cursor: "second-page" }),
+      )
+      .mockResolvedValueOnce(
+        response({ items: [{ id: "two" }], next_cursor: "" }),
+      )
+      .mockResolvedValue(
+        response({ items: [{ id: "one" }], next_cursor: "second-page" }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const { result, unmount } = renderHook(() =>
+      useQuery<Page>("/pages", 0, true),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    await act(async () => result.current.loadMore());
+    const both = [{ id: "one" }, { id: "two" }];
+    expect(result.current.data?.items).toEqual(both);
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    await act(async () =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    expect(result.current.data?.items).toEqual(both);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => result.current.refresh());
+    expect(result.current.data?.items).toEqual([{ id: "one" }]);
+    await act(async () => vi.advanceTimersByTimeAsync(15_000));
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    unmount();
+    vi.useRealTimers();
+  });
   it("polls after completion without overlaps and pauses polling while hidden", async () => {
     vi.useFakeTimers();
     const pending = deferred<Response>();
