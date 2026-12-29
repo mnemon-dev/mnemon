@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"bytes"
 	"database/sql"
 	"encoding/binary"
@@ -1800,4 +1801,36 @@ func TestLogReadGroupsAllMetadataInOneWrite(t *testing.T) {
 	}
 	db.LogRead("recall", "", "two hits", ids)
 	check(1)
+}
+
+// Reads open the store writable, so opening an up-to-date store must not need
+// the write lock: another process may hold it.
+func TestOpenUpToDateStoreDoesNotWaitForWriter(t *testing.T) {
+	dir := t.TempDir()
+	first, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	if err := first.InsertInsight(makeInsight("one", "ferry leaves at nine", 3)); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := first.conn.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	if _, err := writer.ExecContext(t.Context(), `BEGIN IMMEDIATE`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = writer.ExecContext(context.Background(), `ROLLBACK`) }()
+
+	second, err := Open(dir)
+	if err != nil {
+		t.Fatalf("open while another connection holds the write lock: %v", err)
+	}
+	defer second.Close()
+	if _, err := second.GetInsightByID("one"); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -382,8 +382,16 @@ CREATE INDEX IF NOT EXISTS idx_oplog_created ON oplog(created_at);
 	if err := addColumnIfNotExists(db.conn, `ALTER TABLE insights ADD COLUMN stored_at TEXT`); err != nil {
 		return fmt.Errorf("add stored_at: %w", err)
 	}
-	if _, err := db.conn.Exec(`UPDATE insights SET stored_at = created_at WHERE stored_at IS NULL OR stored_at = ''`); err != nil {
-		return fmt.Errorf("backfill stored_at: %w", err)
+	// An UPDATE takes the write lock even when it matches nothing, which would
+	// make every read wait for other writers, so look first.
+	var needsBackfill bool
+	if err := db.conn.QueryRow(`SELECT EXISTS (SELECT 1 FROM insights WHERE stored_at IS NULL OR stored_at = '')`).Scan(&needsBackfill); err != nil {
+		return fmt.Errorf("check stored_at: %w", err)
+	}
+	if needsBackfill {
+		if _, err := db.conn.Exec(`UPDATE insights SET stored_at = created_at WHERE stored_at IS NULL OR stored_at = ''`); err != nil {
+			return fmt.Errorf("backfill stored_at: %w", err)
+		}
 	}
 	// Keep legacy/external writers safe when they omit the new column. SQLite
 	// cannot add a column with a non-constant CURRENT_TIMESTAMP default during
@@ -425,16 +433,22 @@ CREATE INDEX IF NOT EXISTS idx_oplog_created ON oplog(created_at);
 		return fmt.Errorf("create prune_age_candidates index: %w", err)
 	}
 
-	// Migration: remove narrative edge type from existing databases
-	if err := db.migrateRemoveNarrativeEdges(); err != nil {
-		return fmt.Errorf("remove narrative edges: %w", err)
+	edgesCurrent, err := db.edgeTypesAreCurrent()
+	if err != nil {
+		return err
 	}
+	if !edgesCurrent {
+		// Migration: remove narrative edge type from existing databases
+		if err := db.migrateRemoveNarrativeEdges(); err != nil {
+			return fmt.Errorf("remove narrative edges: %w", err)
+		}
 
-	// Migration: widen the edge CHECK to admit the 'supersedes' type. Must run
-	// after migrateRemoveNarrativeEdges, which rebuilds the table with the
-	// older four-type constraint.
-	if err := db.migrateAddSupersedesEdgeType(); err != nil {
-		return fmt.Errorf("add supersedes edge type: %w", err)
+		// Migration: widen the edge CHECK to admit the 'supersedes' type. Must run
+		// after migrateRemoveNarrativeEdges, which rebuilds the table with the
+		// older four-type constraint.
+		if err := db.migrateAddSupersedesEdgeType(); err != nil {
+			return fmt.Errorf("add supersedes edge type: %w", err)
+		}
 	}
 
 	if err := db.migrateEdgeRecallIndexes(); err != nil {
@@ -563,6 +577,18 @@ func looksLikeLegacyVector(v []float64) bool {
 		}
 	}
 	return true
+}
+
+// edgeTypesAreCurrent reports whether the edges table was created with exactly
+// today's edge types. The edge migrations find out by inserting a sentinel,
+// which needs the write lock, so migrate skips them for an up-to-date store.
+// Any other definition still goes through the probes.
+func (db *DB) edgeTypesAreCurrent() (bool, error) {
+	var definition string
+	if err := db.conn.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'edges'`).Scan(&definition); err != nil {
+		return false, fmt.Errorf("read edges definition: %w", err)
+	}
+	return strings.Contains(definition, `CHECK(edge_type IN ('temporal','semantic','causal','entity','supersedes'))`), nil
 }
 
 // migrateRemoveNarrativeEdges recreates the edges table without the 'narrative' type
