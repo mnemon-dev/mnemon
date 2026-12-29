@@ -2,8 +2,10 @@ package search
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/mnemon-dev/mnemon/internal/memory/embed"
 	"github.com/mnemon-dev/mnemon/internal/memory/internal/topk"
@@ -206,6 +208,29 @@ func hasNegation(text string) bool {
 	return negationMarkers.MatchString(text)
 }
 
+// signalsChange reports whether text contains one of negationWords.
+func signalsChange(text string) bool {
+	lower := strings.ToLower(text)
+	return slices.ContainsFunc(negationWords, func(word string) bool { return strings.Contains(lower, word) })
+}
+
+// reordered reports whether two texts have the same words, apart from
+// stopwords, in a different order.
+func reordered(a, b string) bool {
+	words := func(text string) []string {
+		return slices.DeleteFunc(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !continuesWord(r)
+		}), func(word string) bool { return stopwords[word] })
+	}
+	first, second := words(a), words(b)
+	if slices.Equal(first, second) {
+		return false
+	}
+	slices.Sort(first)
+	slices.Sort(second)
+	return slices.Equal(first, second)
+}
+
 func classifySuggestion(tokenSim, similarity float64, newText, existingText string) DiffSuggestion {
 	if similarity < 0.5 {
 		return DiffAdd
@@ -222,13 +247,17 @@ func classifySuggestion(tokenSim, similarity float64, newText, existingText stri
 	// contradiction to surface (CONFLICT keeps both), never a duplicate to skip.
 	polarityMismatch := hasNegation(newText) != hasNegation(existingText)
 
+	// Checked for any length: in a short text, "not" alone looks like an extension.
+	if tokenSim > 0.9 && polarityMismatch {
+		return DiffConflict
+	}
+
 	// Near-verbatim re-statement measured by TOKENS (not just embeddings) is a
 	// duplicate no matter what vocabulary it contains. Checked before the
 	// negation scan so a text can never "conflict" with a copy of itself.
-	if tokenSim > 0.9 && !isExtension {
-		if polarityMismatch {
-			return DiffConflict
-		}
+	// The exception is a state change with its words in another order, such as
+	// "switched from A to B" and "switched from B to A".
+	if tokenSim > 0.9 && !isExtension && !(reordered(newText, existingText) && signalsChange(newText)) {
 		return DiffDuplicate
 	}
 
@@ -236,14 +265,8 @@ func classifySuggestion(tokenSim, similarity float64, newText, existingText stri
 	// At borderline similarity (0.5–0.7) texts may share domain vocabulary
 	// without being about the same subject (e.g. two survey records from
 	// different locations with shared species names).
-	if similarity >= 0.7 {
-		newLower := strings.ToLower(newText)
-		existLower := strings.ToLower(existingText)
-		for _, neg := range negationWords {
-			if strings.Contains(newLower, neg) || strings.Contains(existLower, neg) {
-				return DiffConflict
-			}
-		}
+	if similarity >= 0.7 && (signalsChange(newText) || signalsChange(existingText)) {
+		return DiffConflict
 	}
 
 	if similarity > 0.9 && !isExtension {

@@ -90,7 +90,12 @@ func DetectIntent(query string) Intent {
 	}
 	if questionIntent != IntentGeneral {
 		// A strong cue in another language must not override conflicting legacy
-		// cues, even when one legacy intent has a higher keyword count.
+		// cues, even when one legacy intent has a higher keyword count. Quoted
+		// words are names here too, as in: Qu'est-ce que le champ "when" ?
+		unquoted := quotedIntentText.ReplaceAllString(query, " ")
+		whyScore = legacyIntentScore(whyPatterns, unquoted)
+		whenScore = legacyIntentScore(whenPatterns, unquoted)
+		entityScore = legacyIntentScore(entityPatterns, unquoted)
 		if (whyScore > 0 && questionIntent != IntentWhy) ||
 			(whenScore > 0 && questionIntent != IntentWhen) ||
 			(entityScore > 0 && questionIntent != IntentEntity) {
