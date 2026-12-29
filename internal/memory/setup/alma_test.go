@@ -779,3 +779,20 @@ func TestAlmaSyncBlockCarriesRecallPolicy(t *testing.T) {
 		t.Fatalf("block is %d bytes; it is injected every turn and must stay under 3000", len(block))
 	}
 }
+
+// The id goes into a SQL query, so anything that is not a hexadecimal prefix
+// must be rejected before it gets there.
+func TestAlmaShimRejectsInvalidIDPrefix(t *testing.T) {
+	configDir, _, env := almaPrimeFixture(t)
+	mem := filepath.Join(configDir, "mnemon-bridge", "mem")
+	for _, command := range []string{"show", "related", "forget"} {
+		for _, id := range []string{"x' or 1=1 or '", "%", "_"} {
+			cmd := exec.Command("/bin/bash", mem, command, id)
+			cmd.Env = env
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "no insight matching id prefix") {
+				t.Errorf("mem %s %q = %q, %v; want it rejected", command, id, out, err)
+			}
+		}
+	}
+}
