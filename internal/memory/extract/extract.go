@@ -274,5 +274,10 @@ func isWordRune(r rune) bool {
 	if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
 		return false
 	}
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '~'
+	// Combining marks and the zero-width joiner belong to the word before them.
+	// Variation selectors only pick how a symbol is drawn.
+	if unicode.IsMark(r) {
+		return !unicode.Is(unicode.Variation_Selector, r)
+	}
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '~' || r == '\u200d'
 }

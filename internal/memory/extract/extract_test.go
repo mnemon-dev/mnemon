@@ -115,6 +115,28 @@ func TestEntitiesKeepsOnlyWholeTokensFromContent(t *testing.T) {
 	}
 }
 
+func TestEntitiesRejectsNamesCutBeforeCombiningMarks(t *testing.T) {
+	tests := []struct {
+		name, content, item string
+		want                []string
+	}{
+		{"decomposed accent", "Meet at Cafe\u0301 Rio", "Cafe", []string{}},
+		{"Devanagari vowel sign", "\u0926\u093f\u0932\u094d\u0932\u0940 office", "\u0926\u093f\u0932\u094d\u0932", []string{}},
+		{"zero-width joiner", "\u0915\u094d\u200d\u0937\u0915 office", "\u0915\u094d", []string{}},
+		{"whole word", "Meet at Cafe\u0301 Rio", "Cafe\u0301", []string{"Cafe\u0301"}},
+		{"variation selector", "Acme\ufe0f ships", "Acme", []string{"Acme"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := serve(t, http.StatusOK, envelope([]string{tt.item}))
+			names, err := c.Entities(context.Background(), tt.content)
+			if err != nil || !reflect.DeepEqual(names, tt.want) {
+				t.Fatalf("Entities = %q, %v; want %q", names, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestEntitiesNullListIsEmptyNotNil(t *testing.T) {
 	c, _ := serve(t, http.StatusOK, envelope(nil))
 	names, err := c.Entities(context.Background(), "nothing named here")
