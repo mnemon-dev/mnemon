@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/mnemon-dev/mnemon/internal/memory/setup/assets"
 )
@@ -777,5 +778,117 @@ func TestAlmaSyncBlockCarriesRecallPolicy(t *testing.T) {
 	}
 	if len(block) > 3000 {
 		t.Fatalf("block is %d bytes; it is injected every turn and must stay under 3000", len(block))
+	}
+}
+
+// almaShimFixture installs the shim next to the prime fixture and returns a
+// function that runs one mem command.
+func almaShimFixture(t *testing.T) (configDir string, mem func(args ...string) (string, error)) {
+	t.Helper()
+	configDir, _, env := almaPrimeFixture(t)
+	shim, err := AlmaWriteShim(configDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return configDir, func(args ...string) (string, error) {
+		cmd := exec.Command("/bin/bash", append([]string{shim}, args...)...)
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+}
+
+// fakeMnemonReply replaces the fixture's mnemon with one that prints reply.
+func fakeMnemonReply(t *testing.T, configDir, reply string) {
+	t.Helper()
+	bin := filepath.Join(filepath.Dir(filepath.Dir(configDir)), "bin", "mnemon")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\ncat <<'REPLY'\n"+reply+"\nREPLY\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With the markers out of order or on one line, everything after the begin
+// marker used to be dropped.
+func TestAlmaSyncKeepsNotesWhenMarkersAreMalformed(t *testing.T) {
+	const begin, end = "<!-- mnemon:begin -->", "<!-- mnemon:end -->"
+	for name, body := range map[string]string{
+		"end before begin": "top\n" + end + "\nmine\n" + begin + "\nmy notes\n",
+		"both on one line": "top\n" + begin + end + "\nmy notes\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			configDir, mem := almaShimFixture(t)
+			memoryPath := filepath.Join(configDir, "MEMORY.md")
+			if err := os.WriteFile(memoryPath, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, err := mem("sync")
+			if err == nil || !strings.Contains(out, "malformed markers") {
+				t.Errorf("mem sync = %q, %v; want a malformed markers error", out, err)
+			}
+			got, err := os.ReadFile(memoryPath)
+			if err != nil || string(got) != body {
+				t.Fatalf("MEMORY.md = %q, %v; want it untouched", got, err)
+			}
+		})
+	}
+}
+
+func TestAlmaSyncBlockStaysReadableAndSmall(t *testing.T) {
+	configDir, mem := almaShimFixture(t)
+	dbPath := filepath.Join(filepath.Dir(filepath.Dir(configDir)), "mnemon.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	var sql strings.Builder
+	for i := range 8 {
+		fmt.Fprintf(&sql, "INSERT INTO insights VALUES ('wide-%d', '%s', 'fact', 4, '2025-01-01T00:00:00Z', NULL);", i, strings.Repeat("渡輪碼頭", 30))
+	}
+	if out, err := exec.Command("sqlite3", dbPath, sql.String()).CombinedOutput(); err != nil {
+		t.Fatalf("insert: %v: %s", err, out)
+	}
+	if out, err := mem("sync"); err != nil {
+		t.Fatalf("mem sync: %v: %s", err, out)
+	}
+	block, err := os.ReadFile(filepath.Join(configDir, "MEMORY.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(block) > 3000 || !utf8.Valid(block) {
+		t.Errorf("block is %d bytes, valid UTF-8 %v; it must stay under 3000", len(block), utf8.Valid(block))
+	}
+	for _, want := range []string{
+		"- [decision i5] first durable memory\n",
+		"- [fact i4] 渡輪碼頭",
+		"~/.config/alma/mnemon-bridge/mem save",
+		"<!-- mnemon:end -->\n",
+	} {
+		if !strings.Contains(string(block), want) {
+			t.Errorf("block is missing %q:\n%s", want, block)
+		}
+	}
+}
+
+func TestAlmaShimReportsWhatMnemonReturned(t *testing.T) {
+	tests := []struct {
+		name, reply string
+		args        []string
+		want        string
+	}{
+		{"superseded result", `{"results":[{"id":"0123456789","excerpt":"old plan","category":"decision","score":0.2,"superseded":true}]}`,
+			[]string{"find", "plan"}, "[decision 0.20 superseded] old plan"},
+		{"skipped save names the stored insight", `{"id":"aaaaaaaaaa","action":"skipped","replaced_id":"bbbbbbbbbb"}`,
+			[]string{"save", "plan", "--cat", "fact"}, "saved bbbbbbbb (skipped)"},
+		{"related shows the edge type", `[{"id":"0123456789","content":"old plan","category":"decision","via_edge_type":"supersedes"}]`,
+			[]string{"related", "0123-4567"}, "- [supersedes] old plan"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			configDir, mem := almaShimFixture(t)
+			fakeMnemonReply(t, configDir, tt.reply)
+			out, err := mem(tt.args...)
+			if err != nil || !strings.Contains(out, tt.want) {
+				t.Fatalf("mem %v = %q, %v; want %q", tt.args, out, err, tt.want)
+			}
+		})
 	}
 }
