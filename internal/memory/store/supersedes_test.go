@@ -175,3 +175,50 @@ func TestGetSupersededIDsIgnoresExistingSelfEdges(t *testing.T) {
 		t.Fatalf("only a distinct replacement can supersede an insight: %v", got)
 	}
 }
+
+// Stores written before foreign keys were enforced can hold edges to insights
+// that no longer exist, and the edge migration keeps them.
+func TestRemovingInsightIgnoresDanglingSupersedes(t *testing.T) {
+	tests := []struct {
+		name           string
+		source, target string
+	}{
+		{"missing older insight", "middle", "gone"},
+		{"missing newer insight", "gone", "middle"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := testDB(t)
+			for _, id := range []string{"oldest", "middle", "newest"} {
+				if err := db.InsertInsight(makeInsight(id, "departure time", 3)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			insertSupersedes(t, db, "middle", "oldest", "first correction")
+			insertSupersedes(t, db, "newest", "middle", "second correction")
+			db.conn.SetMaxOpenConns(1)
+			for _, stmt := range []string{
+				`PRAGMA foreign_keys=OFF`,
+				`INSERT INTO edges (source_id, target_id, edge_type, weight, metadata, created_at)
+				 VALUES ('` + tt.source + `', '` + tt.target + `', 'supersedes', 1, '{}', '2026-01-01T00:00:00Z')`,
+				`PRAGMA foreign_keys=ON`,
+			} {
+				if _, err := db.conn.Exec(stmt); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := db.SoftDeleteInsight("middle"); err != nil {
+				t.Fatalf("forget: %v", err)
+			}
+
+			edges, err := db.GetAllEdges()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(edges) != 1 || edges[0].SourceID != "newest" || edges[0].TargetID != "oldest" {
+				t.Fatalf("edges = %+v, want only newest -> oldest", edges)
+			}
+		})
+	}
+}
