@@ -58,6 +58,7 @@ resolve_id() {
   [ -n "$want" ] || return 1
   case "$want" in
     *-*) printf '%s' "$want"; return 0 ;;
+    *[!0-9a-fA-F]*) return 1 ;; # goes into the SQL below
   esac
   got=$(rox "select id from insights where id like '${want}%' limit 1;")
   [ -n "$got" ] || return 1
