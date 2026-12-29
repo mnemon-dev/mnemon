@@ -213,6 +213,26 @@ func TestRecallJudgeMinRaisesTheBar(t *testing.T) {
 	}
 }
 
+func TestRecallJudgeReportsSparseResultsAfterDropping(t *testing.T) {
+	// Given a recall that fills its limit, so it carries no hint
+	configureJudgedRecall(t)
+	recLimit = 3
+	baseline, _ := runRecall(t)
+	if strings.Contains(baseline, "sparse_results") {
+		t.Fatalf("unjudged recall should not be sparse: %s", baseline)
+	}
+
+	// When the judge drops every result
+	startJudgeServer(t, http.StatusOK)
+	recJudge, recJudgeMin = true, 0.95
+	out, _ := runRecall(t)
+
+	// Then the empty answer is marked as sparse
+	if !strings.Contains(out, `"hint": "sparse_results"`) {
+		t.Fatalf("judged recall lost its hint: %s", out)
+	}
+}
+
 func TestRecallJudgeFailsOpenOnServerError(t *testing.T) {
 	// Given the unjudged output and a judge server that errors
 	configureJudgedRecall(t)

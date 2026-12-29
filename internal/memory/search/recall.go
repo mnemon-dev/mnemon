@@ -435,10 +435,7 @@ func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string,
 	}
 
 	// Step 6: Sparse hint
-	hint := ""
-	if len(results) == 0 || (limit > 0 && len(results) < limit/2) {
-		hint = "sparse_results"
-	}
+	hint := SparseHint(len(results), limit)
 
 	return RecallResponse{
 		Results: results,
@@ -697,4 +694,13 @@ func vectorSearchFromScores(similarities map[string]float64, limit int) []vector
 		result[i] = heap.Pop(h).(vectorHit)
 	}
 	return result
+}
+
+// SparseHint returns the hint for a response that holds count of at most limit
+// results: "sparse_results" when it is empty or less than half full.
+func SparseHint(count, limit int) string {
+	if count == 0 || (limit > 0 && count < limit/2) {
+		return "sparse_results"
+	}
+	return ""
 }
