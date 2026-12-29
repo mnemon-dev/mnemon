@@ -93,6 +93,7 @@ func judgeRecall(query string, resp *search.RecallResponse) {
 		kept = append(kept, r)
 	}
 	resp.Results = kept
+	resp.Meta.Hint = search.SparseHint(len(kept), recLimit)
 }
 
 // judgeCandidates classifies each semantic candidate, auto-linked ones
