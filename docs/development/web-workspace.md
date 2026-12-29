@@ -39,7 +39,7 @@ The inherited `--readonly` flag selects immutable snapshot behavior for ordinary
 
 ## Develop and package
 
-The React/TypeScript application lives in `web/`. The root `package.json` continues to distribute the DSH integration bundle. Use Node 22.19.0 for the pinned frontend toolchain:
+The React/TypeScript application lives in `web/`. The root `package.json` continues to distribute the DSH integration bundle. Use Node 26.15.1 for the pinned frontend toolchain:
 
 ```sh
 npm ci --prefix web

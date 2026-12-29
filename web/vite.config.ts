@@ -9,6 +9,8 @@ export default defineConfig({
   server: { proxy: { "/api": "http://127.0.0.1:8484" } },
   test: {
     environment: "jsdom",
+    // Node's own localStorage global would hide the one from jsdom.
+    poolOptions: { forks: { execArgv: ["--no-experimental-webstorage"] } },
     setupFiles: ["./src/test-setup.ts"],
     clearMocks: true,
   },
