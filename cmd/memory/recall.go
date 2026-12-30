@@ -196,7 +196,7 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 		var queryVec []float64
 		ec := embed.NewClientWithModel(resolveEmbedModel())
 		if ec.Available() {
-			queryVec, err = ec.Embed(keyword)
+			queryVec, err = ec.EmbedQuery(keyword)
 			if err != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: query embedding failed for model %q; continuing without vector similarity (check --embed-model or MNEMON_EMBED_MODEL and run 'mnemon embed --status')\n", ec.Model())
 			}

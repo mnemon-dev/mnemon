@@ -476,7 +476,7 @@ Sub-agent 委派是可选执行策略。当 runtime 支持时，主 agent 可以
 | `MNEMON_AUTO_PRUNE_MIN_AGE` | `24h` | 自动清理前的保护期；支持 `24h`、`7d` 或 `0` |
 | `MNEMON_EMBED_ENDPOINT` | `http://localhost:11434` | 嵌入 API 端点 |
 | `MNEMON_EMBED_MODEL` | `nomic-embed-text` | 嵌入模型名称 |
-| `MNEMON_EMBED_PROTOCOL` | *（自动探测）* | `ollama` 或 `openai`；端点以 `/v1` 结尾时自动切换 |
+| `MNEMON_EMBED_PROTOCOL` | *（自动探测）* | `ollama`、`openai` 或 `nvidia`；端点以 `/v1` 结尾时自动切换；NVIDIA API Catalog 的 `/v1` 端点即使配置为 `openai` 也选择 `nvidia` |
 | `MNEMON_EMBED_API_KEY` | *（无）* | OpenAI 兼容服务器（oMLX、vLLM 等）的 Bearer 令牌 |
 | `MNEMON_EMBED_KEEP_ALIVE` | `30m` | 每次请求后 Ollama 保持嵌入模型加载的时长（OpenAI 兼容服务器忽略此项） |
 | `MNEMON_EMBED_DIMENSIONS` | *（原生维度）* | 可选的 Matryoshka 维度截断 |
@@ -512,6 +512,8 @@ export MNEMON_EMBED_MODEL=voyage-3.5
 export MNEMON_EMBED_API_KEY=pa-...
 mnemon embed --status
 ```
+
+NVIDIA API Catalog 嵌入服务（`https://integrate.api.nvidia.com/v1`）会被自动识别（需使用 `/v1` 基础 URL），并发送必需的 `input_type`：召回查询用 `query`，已存储的文本用 `passage`。如需通过其他主机使用同样的行为，可显式设置 `MNEMON_EMBED_PROTOCOL=nvidia`。
 
 ## 开发
 

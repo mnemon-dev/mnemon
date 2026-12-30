@@ -15,8 +15,9 @@ import (
 
 type fixedEmbedder []float64
 
-func (fixedEmbedder) Available() bool                   { return true }
-func (e fixedEmbedder) Embed(string) ([]float64, error) { return e, nil }
+func (fixedEmbedder) Available() bool                        { return true }
+func (e fixedEmbedder) Embed(string) ([]float64, error)      { return e, nil }
+func (e fixedEmbedder) EmbedQuery(string) ([]float64, error) { return e, nil }
 
 func TestNativeRecallHonorsCategoryAndSourceFilters(t *testing.T) {
 	db, err := store.Open(t.TempDir())

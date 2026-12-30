@@ -428,7 +428,7 @@ Nodes are colored by category (decision, fact, insight, preference, context); ed
 | `MNEMON_STORE` | `default` | Active named store |
 | `MNEMON_EMBED_ENDPOINT` | `http://localhost:11434` | Embedding API endpoint |
 | `MNEMON_EMBED_MODEL` | `nomic-embed-text` | Embedding model |
-| `MNEMON_EMBED_PROTOCOL` | (auto-detect) | `ollama` or `openai`; endpoints ending in `/v1` select `openai` |
+| `MNEMON_EMBED_PROTOCOL` | (auto-detect) | `ollama`, `openai`, or `nvidia`; endpoints ending in `/v1` select `openai`, and NVIDIA API Catalog endpoints ending in `/v1` select `nvidia` even when `openai` is configured |
 | `MNEMON_EMBED_API_KEY` | (none) | Bearer token for OpenAI-compatible servers |
 | `MNEMON_EMBED_KEEP_ALIVE` | 30m | How long Ollama keeps the embedding model loaded after each request |
 | `MNEMON_EMBED_DIMENSIONS` | (native) | Embedding dimensions; set to truncate (e.g., `256` for Matryoshka models) |
@@ -506,6 +506,20 @@ export MNEMON_EMBED_API_KEY=sk-... # omit for keyless local servers
 
 Set `MNEMON_EMBED_PROTOCOL=openai` explicitly only when the compatible endpoint
 does not end in `/v1`.
+
+For NVIDIA API Catalog embeddings, point the endpoint at
+`https://integrate.api.nvidia.com/v1`:
+
+```bash
+export MNEMON_EMBED_ENDPOINT=https://integrate.api.nvidia.com/v1
+export MNEMON_EMBED_MODEL=nvidia/nemotron-3.5-embed-8b
+export MNEMON_EMBED_API_KEY=...
+```
+
+Mnemon selects the `nvidia` protocol for that `/v1` endpoint (also when `openai` is
+configured) and sends the required `input_type`: `query` for recall queries and
+`passage` for stored text. Set `MNEMON_EMBED_PROTOCOL=nvidia` explicitly to use
+the same behavior through another host.
 
 Verify with:
 
