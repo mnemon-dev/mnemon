@@ -1,3 +1,5 @@
+// not Bend: upstream Mnemon embeds host skills in the Go product binary.
+
 package assets
 
 import "embed"
@@ -31,6 +33,9 @@ var CodexUserPromptHook []byte
 
 //go:embed codex/stop.sh
 var CodexStopHook []byte
+
+//go:embed freehand/SKILL.md
+var FreehandSkill []byte
 
 //go:embed cursor/SKILL.md
 var CursorSkill []byte
@@ -199,5 +204,5 @@ var AlmaMemShim []byte
 
 // All returns the embedded filesystem for inspection.
 //
-//go:embed claude codex cursor zcode minimax trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma
+//go:embed claude codex freehand cursor zcode minimax trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma
 var All embed.FS

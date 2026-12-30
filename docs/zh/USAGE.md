@@ -59,6 +59,7 @@ mnemon setup --global
 # 非交互式：仅指定目标
 mnemon setup --target claude-code
 mnemon setup --target codex
+mnemon setup --target freehand --yes
 mnemon setup --target cursor
 mnemon setup --target zcode --global
 mnemon setup --target minimax-code
@@ -86,9 +87,24 @@ mnemon setup --eject --target claude-code
 | 标志 | 默认值 | 说明 |
 |---|---|---|
 | `--global` | `false` | 安装到用户级配置而非项目本地（ZCode 生命周期 hooks 必须使用；MiniMax Code 安装到 `~/.minimax/`；Nanobot 推荐安装到 `~/.nanobot/workspace/`；Pi 安装到 `~/.pi/agent/`；Hermes 安装到 `~/.hermes/`；QoderWork 安装到 `~/.qoderwork/`；Kimi Code 安装到 `~/.kimi-code/` 或 `$KIMI_CODE_HOME/`；OpenCode 安装到 `~/.config/opencode/`；Alma 固定使用 `~/.config/alma/`） |
-| `--target <name>` | (自动检测) | 目标环境：`claude-code`、`codex`、`cursor`、`zcode`、`minimax-code`、`trae`、`qoder`、`qoderwork`、`codebuddy`、`workbuddy`、`kimi`、`opencode`、`openclaw`、`nanobot`、`pi`、`hermes` 或 `alma` |
+| `--target <name>` | (自动检测) | 目标环境：`claude-code`、`codex`、`freehand`、`cursor`、`zcode`、`minimax-code`、`trae`、`qoder`、`qoderwork`、`codebuddy`、`workbuddy`、`kimi`、`opencode`、`openclaw`、`nanobot`、`pi`、`hermes` 或 `alma` |
 | `--eject` | `false` | 移除 mnemon 集成 |
 | `--yes` | `false` | 自动确认所有提示 |
+
+### Freehand
+
+`mnemon setup --target freehand --yes` 将技能安装到 `.freehand/skills/mnemon/SKILL.md`。
+Freehand 0.2.1 会在受信任项目的当前目录和 Git 根目录中查找技能。
+加上 `--global` 后，安装路径为 `$FREEHAND_HOME/skills/mnemon/`，
+默认为 `~/.freehand/skills/mnemon/`。同名技能以项目版本为准。
+安装范围只影响技能的发现方式；如需区分记忆库，请使用 `--store`。
+
+运行 `freehand skills` 核对路径，再开启新会话。Freehand 可以根据描述选择技能，
+也可以由你输入 `/mnemon` 调用。技能使用 `PATH` 中的 `mnemon` 命令，
+不安装生命周期钩子，不修改 `AGENTS.md`，也不会自动保存对话。
+
+运行 `mnemon setup --target freehand --eject` 移除技能。用户级安装需同样加上 `--global`。
+如果文件与内置版本不同，请先将文件移到其他位置。
 
 ### OpenCode
 

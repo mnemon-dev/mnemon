@@ -1,3 +1,5 @@
+// not Bend: extend upstream Mnemon's Go host detection list.
+
 package setup
 
 import (
@@ -9,8 +11,8 @@ import (
 
 // Environment describes a detected LLM CLI environment.
 type Environment struct {
-	Name      string // "claude-code", "codex", "cursor", "zcode", "minimax-code", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma"
-	Display   string // "Claude Code", "Codex", "Cursor", "ZCode", "MiniMax Code", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma"
+	Name      string // "claude-code", "codex", "freehand", "cursor", "zcode", "minimax-code", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma"
+	Display   string // "Claude Code", "Codex", "Freehand", "Cursor", "ZCode", "MiniMax Code", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma"
 	Detected  bool   // CLI binary or global config dir found
 	BinPath   string // exec.LookPath result
 	Installed bool   // mnemon integration present at ConfigDir
@@ -31,6 +33,7 @@ func DetectEnvironments(global bool) []Environment {
 	return []Environment{
 		detectClaude(global),
 		detectCodex(global),
+		detectFreehand(global),
 		detectCursor(global),
 		detectZCode(global),
 		detectMiniMaxCode(global),
