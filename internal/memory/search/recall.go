@@ -149,17 +149,21 @@ func IntentAwareRecallFrom(db *store.DB, all []*model.Insight, query string, que
 }
 
 // Filter limits smart recall to insights whose stored category and source equal
-// these values, the exact match basic recall applies. An empty field matches any.
+// these values and whose tags contain Tag, the exact match basic recall
+// applies. An empty field matches any.
 type Filter struct {
 	Category string
 	Source   string
+	Tag      string
 }
 
-func (f Filter) apply(all []*model.Insight) []*model.Insight {
+// Apply returns the insights matching every set field of the filter.
+func (f Filter) Apply(all []*model.Insight) []*model.Insight {
 	matching := make([]*model.Insight, 0, len(all))
 	for _, ins := range all {
 		if (f.Category == "" || string(ins.Category) == f.Category) &&
-			(f.Source == "" || ins.Source == f.Source) {
+			(f.Source == "" || ins.Source == f.Source) &&
+			(f.Tag == "" || slices.Contains(ins.Tags, f.Tag)) {
 			matching = append(matching, ins)
 		}
 	}
@@ -187,7 +191,7 @@ func IntentAwareRecallFiltered(db *store.DB, all []*model.Insight, query string,
 
 	filtered := filter != (Filter{})
 	if filtered {
-		all = filter.apply(all)
+		all = filter.Apply(all)
 	}
 
 	// Cache only this query's scalar signals and ranked transitions it visits.

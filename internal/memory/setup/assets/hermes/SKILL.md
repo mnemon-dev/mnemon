@@ -15,6 +15,7 @@ agent decides what is worth storing.
    `mnemon recall "<query>" --limit 10`
 2. Remember only stable, reusable knowledge:
    `mnemon remember "<fact>" --cat <cat> --imp <1-5> --entities "e1,e2" --source agent`
+   - Scope: if a fact only applies in one context (a project, repo, or client), say so in the content and tag it `--tags "scope:<id>"`; recall or search with `--tag "scope:<id>"` to stay inside that context.
 3. Link related memories after reviewing candidates from `remember`:
    `mnemon link <id> <candidate> --type <causal|semantic> --weight <0-1>`
 

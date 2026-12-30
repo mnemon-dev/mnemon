@@ -18,6 +18,7 @@ var (
 	recCategory string
 	recLimit    int
 	recSource   string
+	recTag      string
 	recBasic    bool
 	recSmart    bool //nolint:unused // deprecated: smart is now the default; kept for backward compat
 	recIntent   string
@@ -157,6 +158,7 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 				Keyword:  keyword,
 				Category: recCategory,
 				Source:   recSource,
+				Tag:      recTag,
 				Limit:    recLimit,
 			})
 			if err != nil {
@@ -214,7 +216,7 @@ meta.intent and meta.intent_source (auto or override). --basic bypasses intent.`
 		queryEntities := graph.ExtractEntitiesIndexed(keyword, store.KnownEntities(all))
 
 		resp, err := search.IntentAwareRecallFiltered(db, all, keyword, queryVec, queryEntities, recLimit, intentOverride,
-			search.Filter{Category: recCategory, Source: recSource})
+			search.Filter{Category: recCategory, Source: recSource, Tag: recTag})
 		if err != nil {
 			return fmt.Errorf("recall: %w", err)
 		}
@@ -254,6 +256,7 @@ func init() {
 	recallCmd.Flags().StringVar(&recCategory, "cat", "", "filter by category")
 	recallCmd.Flags().IntVar(&recLimit, "limit", 10, "max results")
 	recallCmd.Flags().StringVar(&recSource, "source", "", "filter by source")
+	recallCmd.Flags().StringVar(&recTag, "tag", "", "filter by exact tag (e.g. scope:project-a)")
 	recallCmd.Flags().BoolVar(&recBasic, "basic", false, "use simple SQL LIKE matching instead of smart recall")
 	recallCmd.Flags().BoolVar(&recSmart, "smart", false, "deprecated: smart is now the default")
 	_ = recallCmd.Flags().MarkHidden("smart")

@@ -300,10 +300,13 @@ func TestQueryInsights_Filters(t *testing.T) {
 	db := testDB(t)
 	ins1 := makeInsight("q-1", "Go language features", 5)
 	ins1.Category = model.CategoryFact
+	ins1.Tags = []string{"scope:project-a", "language"}
 	ins2 := makeInsight("q-2", "Python web framework", 2)
 	ins2.Category = model.CategoryDecision
+	ins2.Tags = []string{"scope:project-b"}
 	ins3 := makeInsight("q-3", "Go concurrency patterns", 4)
 	ins3.Category = model.CategoryFact
+	ins3.Tags = []string{"scope:project-a2"}
 	db.InsertInsight(ins1)
 	db.InsertInsight(ins2)
 	db.InsertInsight(ins3)
@@ -333,6 +336,32 @@ func TestQueryInsights_Filters(t *testing.T) {
 	}
 	if len(results) != 2 {
 		t.Errorf("importance>=4: want 2 results, got %d", len(results))
+	}
+
+	// Tag filter matches a whole stored tag exactly: no prefix or case folding.
+	for _, tc := range []struct {
+		tag  string
+		want []string
+	}{
+		{"scope:project-a", []string{"q-1"}},
+		{"scope:project-b", []string{"q-2"}},
+		{"scope:project", nil},
+		{"Scope:project-a", nil},
+		{"missing", nil},
+	} {
+		results, err = db.QueryInsights(QueryFilter{Tag: tc.tag})
+		if err != nil {
+			t.Fatalf("query tag %q: %v", tc.tag, err)
+		}
+		if len(results) != len(tc.want) {
+			t.Errorf("tag %q: want %v, got %d results", tc.tag, tc.want, len(results))
+			continue
+		}
+		for i, id := range tc.want {
+			if results[i].ID != id {
+				t.Errorf("tag %q: result %d want %s, got %s", tc.tag, i, id, results[i].ID)
+			}
+		}
 	}
 }
 

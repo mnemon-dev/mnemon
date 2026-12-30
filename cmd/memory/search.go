@@ -14,6 +14,7 @@ var (
 	searchLimit   int
 	searchBrief   bool
 	searchExcerpt int
+	searchTag     string
 )
 
 var searchCmd = &cobra.Command{
@@ -41,7 +42,7 @@ var searchCmd = &cobra.Command{
 			return fmt.Errorf("get insights: %w", err)
 		}
 
-		results := search.KeywordSearch(all, query, searchLimit)
+		results := search.KeywordSearch(search.Filter{Tag: searchTag}.Apply(all), query, searchLimit)
 
 		// Increment access count for returned results
 		ids := make([]string, len(results))
@@ -91,6 +92,7 @@ var searchCmd = &cobra.Command{
 
 func init() {
 	searchCmd.Flags().IntVar(&searchLimit, "limit", 10, "max results")
+	searchCmd.Flags().StringVar(&searchTag, "tag", "", "filter by exact tag (e.g. scope:project-a)")
 	searchCmd.Flags().BoolVar(&searchBrief, "brief", false, "output short excerpts for discovery; use 'mnemon show <id>' for full content")
 	searchCmd.Flags().IntVar(&searchExcerpt, "excerpt-chars", defaultBriefExcerptChars, "maximum characters per --brief excerpt")
 	rootCmd.AddCommand(searchCmd)

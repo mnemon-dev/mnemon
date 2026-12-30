@@ -139,6 +139,7 @@ type QueryFilter struct {
 	Category      string
 	MinImportance int
 	Source        string
+	Tag           string
 	Limit         int
 }
 
@@ -164,6 +165,10 @@ func (db *DB) QueryInsights(f QueryFilter) ([]*model.Insight, error) {
 	if f.Source != "" {
 		conditions = append(conditions, "source = ?")
 		args = append(args, f.Source)
+	}
+	if f.Tag != "" {
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)")
+		args = append(args, f.Tag)
 	}
 
 	limit := f.Limit

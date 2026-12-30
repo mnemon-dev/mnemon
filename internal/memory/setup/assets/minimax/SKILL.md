@@ -21,6 +21,8 @@ Use `mnemon` through MiniMax Code's shell tools when durable context would impro
    mnemon remember "<fact>" --cat <preference|decision|insight|fact|context> --imp <1-5> --entities "e1,e2" --source agent
    ```
 
+- Scope: if a fact only applies in one context (a project, repo, or client), say so in the content and tag it `--tags "scope:<id>"`; recall or search with `--tag "scope:<id>"` to stay inside that context.
+
 3. Review `causal_candidates` and `semantic_candidates` returned by `remember`. Link only relationships that are genuinely useful:
 
    ```bash
