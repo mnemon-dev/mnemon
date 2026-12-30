@@ -23,6 +23,15 @@ const (
 	// ProtocolOpenAI is the OpenAI-compatible /v1/embeddings protocol
 	// (e.g. oMLX, llama.cpp server, vLLM, LM Studio).
 	ProtocolOpenAI Protocol = "openai"
+	// ProtocolNVIDIA is the OpenAI-compatible NVIDIA API Catalog embeddings
+	// protocol. Every request must carry an input_type: "query" for recall
+	// queries and "passage" for stored text.
+	ProtocolNVIDIA Protocol = "nvidia"
+)
+
+const (
+	nvidiaInputTypeQuery   = "query"
+	nvidiaInputTypePassage = "passage"
 )
 
 // DefaultModel is the default Ollama embedding model.
@@ -61,9 +70,12 @@ func NewClient() *Client {
 // MNEMON_EMBED_MODEL env var > DefaultModel. The endpoint, dimensions,
 // API key, and protocol continue to be resolved from environment vars.
 //
-// Protocol resolution: MNEMON_EMBED_PROTOCOL ("ollama" | "openai") wins
-// when set; otherwise the protocol is auto-detected — an endpoint whose
-// URL path ends in /v1 is assumed to be an OpenAI-compatible server.
+// Protocol resolution: MNEMON_EMBED_PROTOCOL ("ollama" | "openai" | "nvidia")
+// wins when set; otherwise the protocol is auto-detected — an endpoint whose
+// URL path ends in /v1 is assumed to be an OpenAI-compatible server. The
+// NVIDIA API Catalog host uses the nvidia protocol whenever the
+// OpenAI-compatible protocol would otherwise apply, so its required
+// input_type is always sent.
 func NewClientWithModel(model string) *Client {
 	endpoint := os.Getenv("MNEMON_EMBED_ENDPOINT")
 	if endpoint == "" {
@@ -89,7 +101,7 @@ func NewClientWithModel(model string) *Client {
 	explicit := false
 	if p := os.Getenv("MNEMON_EMBED_PROTOCOL"); p != "" {
 		switch Protocol(strings.ToLower(p)) {
-		case ProtocolOllama, ProtocolOpenAI:
+		case ProtocolOllama, ProtocolOpenAI, ProtocolNVIDIA:
 			protocol = Protocol(strings.ToLower(p))
 			explicit = true
 		default:
@@ -105,6 +117,13 @@ func NewClientWithModel(model string) *Client {
 				protocol = ProtocolOpenAI
 			}
 		}
+	}
+	// NVIDIA API Catalog endpoints are OpenAI-compatible but require an
+	// input_type on every embedding request. Select the NVIDIA protocol for
+	// that host even when the OpenAI-compatible protocol was chosen, so
+	// existing OpenAI-compatible configurations work unchanged.
+	if protocol == ProtocolOpenAI && isNVIDIAAPIEndpoint(endpoint) {
+		protocol = ProtocolNVIDIA
 	}
 	return &Client{
 		endpoint:  endpoint,
@@ -144,6 +163,23 @@ func proxyFunc(endpoint string) func(*http.Request) (*url.URL, error) {
 	return http.ProxyFromEnvironment
 }
 
+// openAICompatible reports whether the active protocol uses the
+// OpenAI-compatible /v1/embeddings route, authentication, and response shape.
+func (c *Client) openAICompatible() bool {
+	return c.protocol == ProtocolOpenAI || c.protocol == ProtocolNVIDIA
+}
+
+// isNVIDIAAPIEndpoint reports whether endpoint is the NVIDIA API Catalog
+// embeddings host. The API is OpenAI-compatible except that every request
+// must include an input_type (query or passage).
+func isNVIDIAAPIEndpoint(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), "integrate.api.nvidia.com")
+}
+
 // Protocol returns the active wire protocol.
 func (c *Client) Protocol() Protocol {
 	return c.protocol
@@ -174,7 +210,7 @@ func (c *Client) Available() bool {
 	defer cancel()
 	var route string
 	switch c.protocol {
-	case ProtocolOpenAI:
+	case ProtocolOpenAI, ProtocolNVIDIA:
 		route = "models"
 	default:
 		route = "api/tags"
@@ -183,7 +219,7 @@ func (c *Client) Available() bool {
 	if ok {
 		return true
 	}
-	if c.protocol == ProtocolOpenAI && (status == 404 || status == 405 || status == 501) {
+	if c.openAICompatible() && (status == 404 || status == 405 || status == 501) {
 		embedCtx, cancelEmbed := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancelEmbed()
 		return c.probeEmbed(embedCtx)
@@ -215,22 +251,29 @@ func (c *Client) probeStatus(ctx context.Context, route string) (status int, ok 
 // discards the vector. Only reached when the OpenAI models route does not
 // exist, so auth or quota failures still report unavailable.
 func (c *Client) probeEmbed(ctx context.Context) bool {
-	vec, err := c.embedWithContext(ctx, "availability probe")
+	vec, err := c.embedWithContext(ctx, "availability probe", false)
 	if err != nil {
 		return false
 	}
 	return len(vec) > 0
 }
 
-// embedWithContext is Embed with a caller-supplied context so the
-// availability probe can enforce its deadline.
-func (c *Client) embedWithContext(ctx context.Context, text string) ([]float64, error) {
+// embedWithContext is Embed (or EmbedQuery when query is true) with a
+// caller-supplied context so the availability probe can enforce its deadline.
+func (c *Client) embedWithContext(ctx context.Context, text string, query bool) ([]float64, error) {
 	req := embedRequest{Model: c.model, Input: text}
 	if c.dims > 0 {
 		req.Dimensions = c.dims
 	}
 	if c.protocol == ProtocolOllama {
 		req.KeepAlive = c.keepAlive
+	}
+	if c.protocol == ProtocolNVIDIA {
+		if query {
+			req.InputType = nvidiaInputTypeQuery
+		} else {
+			req.InputType = nvidiaInputTypePassage
+		}
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -274,7 +317,7 @@ func (c *Client) Endpoint() string {
 // applyAuth attaches the Bearer token for OpenAI-compatible servers.
 // Ollama requires no authentication.
 func (c *Client) applyAuth(req *http.Request) {
-	if c.protocol == ProtocolOpenAI && c.apiKey != "" {
+	if c.openAICompatible() && c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 }
@@ -282,6 +325,7 @@ func (c *Client) applyAuth(req *http.Request) {
 type embedRequest struct {
 	Model      string `json:"model"`
 	Input      string `json:"input"`
+	InputType  string `json:"input_type,omitempty"`
 	Dimensions int    `json:"dimensions,omitempty"`
 	KeepAlive  string `json:"keep_alive,omitempty"`
 }
@@ -298,17 +342,25 @@ type openaiEmbedResponse struct {
 
 // embedRequestRoute returns the protocol-specific embeddings route.
 func (c *Client) embedRequestRoute() string {
-	if c.protocol == ProtocolOpenAI {
+	if c.openAICompatible() {
 		return "embeddings"
 	}
 	return "api/embed"
 }
 
-// Embed generates an embedding vector for the given text.
-// The request body is identical for both protocols apart from Ollama's
-// keep_alive; the endpoint path and the response shape differ.
+// Embed generates a document (passage) embedding vector for the given text.
+// Protocols share model, input, and optional dimensions in the request body;
+// Ollama adds keep_alive and the NVIDIA protocol adds input_type. The endpoint
+// path and response shape differ between Ollama and OpenAI-compatible servers.
 func (c *Client) Embed(text string) ([]float64, error) {
-	return c.embedWithContext(context.Background(), text)
+	return c.embedWithContext(context.Background(), text, false)
+}
+
+// EmbedQuery generates a query embedding vector for the given text. The
+// NVIDIA protocol sends input_type "query" here and "passage" from Embed;
+// other protocols treat the two alike.
+func (c *Client) EmbedQuery(text string) ([]float64, error) {
+	return c.embedWithContext(context.Background(), text, true)
 }
 
 // decodeEmbedResponse parses a successful embeddings response under the
@@ -316,7 +368,7 @@ func (c *Client) Embed(text string) ([]float64, error) {
 // fallback so the probe and the real call cannot drift apart.
 func (c *Client) decodeEmbedResponse(resp *http.Response) ([]float64, error) {
 	switch c.protocol {
-	case ProtocolOpenAI:
+	case ProtocolOpenAI, ProtocolNVIDIA:
 		var result openaiEmbedResponse
 		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 			return nil, fmt.Errorf("decode response: %w", err)

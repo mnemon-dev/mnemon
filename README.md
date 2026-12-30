@@ -528,7 +528,7 @@ reported by ID in the triggering command's `auto_pruned_ids` field.
 |---|---|---|
 | `MNEMON_EMBED_ENDPOINT` | `http://localhost:11434` | Embedding API endpoint |
 | `MNEMON_EMBED_MODEL` | `nomic-embed-text` | Embedding model name |
-| `MNEMON_EMBED_PROTOCOL` | *(auto-detect)* | `ollama` or `openai`; auto-detected from an endpoint ending in `/v1` |
+| `MNEMON_EMBED_PROTOCOL` | *(auto-detect)* | `ollama`, `openai`, or `nvidia`; auto-detected from an endpoint ending in `/v1`. NVIDIA API Catalog endpoints ending in `/v1` select `nvidia` even when `openai` is set |
 | `MNEMON_EMBED_API_KEY` | *(none)* | Bearer token for OpenAI-compatible servers (oMLX, vLLM, etc.) |
 | `MNEMON_EMBED_KEEP_ALIVE` | `30m` | How long Ollama keeps the embedding model loaded after each request (ignored for OpenAI-compatible servers) |
 | `MNEMON_EMBED_DIMENSIONS` | *(native)* | Optional Matryoshka dimension truncation |
@@ -556,6 +556,12 @@ export MNEMON_EMBED_MODEL=voyage-3.5
 export MNEMON_EMBED_API_KEY=pa-...
 mnemon embed --status
 ```
+
+NVIDIA API Catalog embeddings (`https://integrate.api.nvidia.com/v1`) are
+detected automatically (use the `/v1` base URL) and receive the required
+`input_type`: `query` for recall queries and `passage` for stored text. Set
+`MNEMON_EMBED_PROTOCOL=nvidia` explicitly to use the same behavior through
+another host.
 
 **Decision-model judge** (optional, opt-in per command):
 

@@ -17,6 +17,7 @@ import (
 type Embedder interface {
 	Available() bool
 	Embed(string) ([]float64, error)
+	EmbedQuery(string) ([]float64, error)
 }
 
 type Request struct {
@@ -64,7 +65,7 @@ func (s *Service) Dispatch(ctx context.Context, raw []byte) (any, error) {
 	}
 	var vector []float64
 	if req.Operation == "native.recall" && !req.Basic && s.embed != nil && s.embed.Available() {
-		vector, _ = s.embed.Embed(req.Query)
+		vector, _ = s.embed.EmbedQuery(req.Query)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

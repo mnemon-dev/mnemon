@@ -383,7 +383,7 @@ open graph.html
 | `MNEMON_STORE` | `default` | 活跃命名记忆体 |
 | `MNEMON_EMBED_ENDPOINT` | `http://localhost:11434` | 嵌入 API 端点 |
 | `MNEMON_EMBED_MODEL` | `nomic-embed-text` | 嵌入模型 |
-| `MNEMON_EMBED_PROTOCOL` | （自动探测） | `ollama` 或 `openai`；以 `/v1` 结尾的端点自动选择 `openai` |
+| `MNEMON_EMBED_PROTOCOL` | （自动探测） | `ollama`、`openai` 或 `nvidia`；以 `/v1` 结尾的端点自动选择 `openai`，NVIDIA API Catalog 的 `/v1` 端点即使配置为 `openai` 也选择 `nvidia` |
 | `MNEMON_EMBED_API_KEY` | （无） | OpenAI 兼容服务器的 Bearer 令牌 |
 | `MNEMON_EMBED_KEEP_ALIVE` | 30m | 每次请求后 Ollama 保持嵌入模型加载的时长 |
 | `MNEMON_EMBED_DIMENSIONS` | (原生维度) | 嵌入向量维度；可设置截断值（例如 Matryoshka 模型使用 `256`） |
@@ -441,6 +441,16 @@ export MNEMON_EMBED_API_KEY=sk-... # 无需认证的本地服务器可省略
 ```
 
 仅当兼容端点不以 `/v1` 结尾时，才需要显式设置 `MNEMON_EMBED_PROTOCOL=openai`。
+
+使用 NVIDIA API Catalog 嵌入服务时，将端点指向 `https://integrate.api.nvidia.com/v1`：
+
+```bash
+export MNEMON_EMBED_ENDPOINT=https://integrate.api.nvidia.com/v1
+export MNEMON_EMBED_MODEL=nvidia/nemotron-3.5-embed-8b
+export MNEMON_EMBED_API_KEY=...
+```
+
+Mnemon 会为该 `/v1` 端点选择 `nvidia` 协议（即使配置为 `openai` 也会自动切换），并自动发送必需的 `input_type`：召回查询用 `query`，已存储的文本用 `passage`。如需通过其他主机使用同样的行为，可显式设置 `MNEMON_EMBED_PROTOCOL=nvidia`。
 
 验证：
 
