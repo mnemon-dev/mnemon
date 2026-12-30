@@ -160,6 +160,28 @@ One command deploys the mnemon skill, prompt files, and Cursor lifecycle hooks
 to `.cursor/`. The integration primes new agent sessions with Mnemon guidance
 and memory status, then nudges for durable-memory writeback after responses.
 
+### [Antigravity](https://antigravity.google/)
+
+```bash
+mnemon setup --target antigravity --yes
+mnemon setup --target antigravity --global --yes
+```
+
+Shared across Antigravity App, IDE, and CLI (`agy`). Setup installs the Mnemon
+skill to `.agents/skills/mnemon/SKILL.md` (or
+`~/.gemini/config/skills/mnemon/SKILL.md` with `--global`), an
+Antigravity-specific behavioral guide to
+`~/.mnemon/prompt/antigravity/guide.md`, and lifecycle hooks (`SessionStart`
+prime, `PreInvocation` turn-start remind, and `Stop` writeback nudge) in
+`.agents/hooks.json` (or `~/.gemini/config/hooks.json`), shipping native POSIX
+`.sh` scripts and Windows PowerShell 5.1 `.ps1` scripts.
+
+Workspace-local `.agents/hooks.json` requires trusting the workspace in
+Antigravity App; use `--global` for user-wide hooks across projects. Run
+`mnemon setup --eject --target antigravity` (with `--global` for a user-wide
+installation) to remove only Mnemon-owned files and hook entries while
+preserving unrelated configuration.
+
 ### [ZCode](https://zcode.z.ai/)
 
 ```bash
@@ -410,7 +432,7 @@ memory is useful.
 
 - **Zero user-side operation** — install once; supported runtimes can use hooks, minimal runtimes can use persistent rules
 - **LLM-supervised** — the host LLM decides what to remember, update, and forget; no embedded LLM, no API keys
-- **Multi-framework support** — Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
+- **Multi-framework support** — Claude Code, Codex, Cursor, Antigravity, ZCode, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
 - **Runtime-native integration** — runtime-specific `SKILL.md`, shared `guide.md`, and supported hooks or extensions
 - **Four-graph architecture** — temporal, entity, causal, and semantic edges, not just vector similarity
 - **Intent-native protocol** — three primitives (`remember`, `link`, `recall`) map to the LLM's cognitive vocabulary, not database syntax; structured JSON output with signal transparency
@@ -430,6 +452,8 @@ All your local agentic AIs — across sessions and frameworks — sharing one po
   Codex ─────────────┤
                      │
   Cursor ────────────┤
+                     │
+  Antigravity ───────┤
                      │
   ZCode ─────────────┤
                      │
@@ -467,7 +491,7 @@ All your local agentic AIs — across sessions and frameworks — sharing one po
 ```
 
 The foundation is in place: a single `~/.mnemon` database that any agent can
-read and write. Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork,
+read and write. Claude Code, Codex, Cursor, Antigravity, ZCode, TRAE/TRAE Work, Qoder/QoderWork,
 CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent setup automate hook/plugin installation;
 OpenClaw can use plugin hooks; Pi integrates via native skills and TypeScript
 lifecycle extensions; MiniMax Code and Nanobot integrate via skill files; NanoClaw integrates

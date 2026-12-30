@@ -197,7 +197,31 @@ var AlmaPrimeHook []byte
 //go:embed alma/mem.sh
 var AlmaMemShim []byte
 
+//go:embed antigravity/SKILL.md
+var AntigravitySkill []byte
+
+//go:embed antigravity/guide.md
+var AntigravityGuide []byte
+
+//go:embed antigravity/prime.sh
+var AntigravityPrimeHook []byte
+
+//go:embed antigravity/remind.sh
+var AntigravityRemindHook []byte
+
+//go:embed antigravity/stop.sh
+var AntigravityStopHook []byte
+
+//go:embed antigravity/prime.ps1
+var AntigravityPrimeHookPowerShell []byte
+
+//go:embed antigravity/remind.ps1
+var AntigravityRemindHookPowerShell []byte
+
+//go:embed antigravity/stop.ps1
+var AntigravityStopHookPowerShell []byte
+
 // All returns the embedded filesystem for inspection.
 //
-//go:embed claude codex cursor zcode minimax trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma
+//go:embed claude codex cursor zcode minimax trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma antigravity
 var All embed.FS

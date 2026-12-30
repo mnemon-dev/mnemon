@@ -149,6 +149,26 @@ mnemon setup --target cursor --yes
 
 将 Mnemon 技能、提示词文件和 Cursor 生命周期钩子安装到 `.cursor/`。新会话会收到使用说明和记忆状态，回复后会收到保存长期记忆的提示。
 
+### [Antigravity](https://antigravity.google/)
+
+```bash
+mnemon setup --target antigravity --yes
+mnemon setup --target antigravity --global --yes
+```
+
+一套配置同时适用于 Antigravity App、IDE 与 CLI（`agy`）。setup 会将 Mnemon
+skill 安装到 `.agents/skills/mnemon/SKILL.md`（加 `--global` 时安装到
+`~/.gemini/config/skills/mnemon/SKILL.md`），将 Antigravity 专属行为指引写入
+`~/.mnemon/prompt/antigravity/guide.md`，并在 `.agents/hooks.json`（或
+`~/.gemini/config/hooks.json`）中注册生命周期 hooks（`SessionStart` 初始化
+prime、`PreInvocation` 轮次开始前 recall 提醒、`Stop` 持久化回写提示），
+同时提供原生 POSIX `.sh` 脚本与 Windows PowerShell 5.1 `.ps1` 脚本。
+
+项目本地的 `.agents/hooks.json` 需要在 Antigravity App 中信任对应工作区后才会
+生效；如需跨项目启用用户级 hooks，请使用 `--global`。执行
+`mnemon setup --eject --target antigravity`（用户级安装加 `--global`）可仅
+移除 Mnemon 拥有的文件与 hook 条目，保留其他无关配置。
+
 ### [ZCode](https://zcode.z.ai/)
 
 ```bash
@@ -382,7 +402,7 @@ store 可见。**Remind** 触发 recall 判断。**Nudge** 触发 writeback 判�
 
 - **零用户操作** — 安装一次；支持 hook 的 runtime 可用 hook，minimal runtime 可用持久规则
 - **LLM 监督式** — 宿主 LLM 主动决定记什么、更新什么、遗忘什么；无内嵌 LLM，无 API 密钥
-- **多框架支持** — Claude Code、Codex、Cursor、ZCode、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent（hooks/plugins）、OpenClaw（plugins）、Pi（extensions）、MiniMax Code 和 Nanobot（skills）、DeepSeek Harness（通过 dsh-mnemon 插件）等
+- **多框架支持** — Claude Code、Codex、Cursor、Antigravity、ZCode、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent（hooks/plugins）、OpenClaw（plugins）、Pi（extensions）、MiniMax Code 和 Nanobot（skills）、DeepSeek Harness（通过 dsh-mnemon 插件）等
 - **Runtime 原生集成** — 各 runtime 的 `SKILL.md`、共享 `guide.md`，以及受支持的 hook 或 extension
 - **四图架构** — 时序、实体、因果、语义四种边，不仅仅是向量相似度
 - **意图原生协议** — 三个原语（`remember`、`link`、`recall`）映射到 LLM 的认知词汇而非数据库语法；结构化 JSON 输出，带信号透明度
@@ -401,6 +421,8 @@ store 可见。**Remind** 触发 recall 判断。**Nudge** 触发 writeback 判�
   Codex ─────────────┤
                      │
   Cursor ────────────┤
+                     │
+  Antigravity ───────┤
                      │
   ZCode ─────────────┤
                      │
@@ -437,7 +459,7 @@ store 可见。**Remind** 触发 recall 判断。**Nudge** 触发 writeback 判�
   Gemini CLI ────────┘
 ```
 
-基础已就绪：一个 `~/.mnemon` 数据库，任何 agent 都可以读写。Claude Code、Codex、Cursor、ZCode、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent setup 可自动安装 hook/plugin；OpenClaw 可以使用 plugin hooks；Pi 通过原生 skill 和 TypeScript lifecycle extension 集成；MiniMax Code 和 Nanobot 通过 skill 文件集成；NanoClaw 通过容器技能和卷挂载集成。同一套 integration bundle 可以安装到任何支持 skill、rule、system prompt 或 event hook 的 LLM CLI。
+基础已就绪：一个 `~/.mnemon` 数据库，任何 agent 都可以读写。Claude Code、Codex、Cursor、Antigravity、ZCode、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent setup 可自动安装 hook/plugin；OpenClaw 可以使用 plugin hooks；Pi 通过原生 skill 和 TypeScript lifecycle extension 集成；MiniMax Code 和 Nanobot 通过 skill 文件集成；NanoClaw 通过容器技能和卷挂载集成。同一套 integration bundle 可以安装到任何支持 skill、rule、system prompt 或 event hook 的 LLM CLI。
 
 更长远的方向是**记忆网关**：协议层与存储引擎解耦。当前 SQLite 后端是第一个适配器；协议面（`remember / link / recall`）可运行在 PostgreSQL、Neo4j 或任何图数据库之上。Agent 侧优化（何时召回、记什么）与存储侧优化（索引、图算法）独立演进。详见[未来方向](design/08-decisions.md#82-未来方向)。
 

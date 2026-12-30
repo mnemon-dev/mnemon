@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `mnemon setup --target antigravity` (and `--global`) installs the Antigravity
+  skill (`.agents/skills/mnemon/SKILL.md` or
+  `~/.gemini/config/skills/mnemon/SKILL.md`), an isolated prompt guide
+  (`~/.mnemon/prompt/antigravity/guide.md`), and cross-platform lifecycle hooks
+  (`SessionStart`, `PreInvocation`, `Stop`) in `.agents/hooks.json` or
+  `~/.gemini/config/hooks.json`, with native POSIX `.sh` and Windows PowerShell
+  5.1 `.ps1` scripts shared across Antigravity App, IDE, and CLI (`agy`).
+- `mnemon setup --eject --target antigravity` (and `--global`) removes only
+  Mnemon-owned files and the `"mnemon"` hook entry while preserving unrelated
+  skills, hooks, and settings.
+
+### Tests
+
+- Added Antigravity unit, cross-platform hook contract, and Windows PowerShell
+  5.1 UTF-8/CP936 tests, and expanded Windows CI (`windows-memory`) to run
+  Antigravity setup and PowerShell hook asset tests.
+
 ## [1.0.1] - 2026-12-28
 
 ### Added

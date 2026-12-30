@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ func ReadJSONFile(path string) (map[string]interface{}, error) {
 		}
 		return nil, err
 	}
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	if len(data) == 0 {
 		return make(map[string]interface{}), nil
 	}
