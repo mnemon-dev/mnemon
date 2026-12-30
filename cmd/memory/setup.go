@@ -24,11 +24,11 @@ var setupCmd = &cobra.Command{
 	Short: "Deploy mnemon into LLM CLI environments",
 	Long: `Detect installed LLM CLIs and deploy mnemon integration.
 
-By default, installs to project-local config (.claude/, .codex/, .cursor/, .zcode/, .minimax/, .trae/, .qoder/, .codebuddy/, .workbuddy/, .opencode/, .openclaw/, .nanobot/, .pi/).
-Use --global to install to user-wide config (~/.claude/, ~/.codex/, ~/.cursor/, ~/.zcode/, ~/.minimax/, ~/.trae/, ~/.qoder/, ~/.codebuddy/, ~/.workbuddy/, ~/.config/opencode/, ~/.openclaw/, ~/.nanobot/workspace/, ~/.pi/agent/).
+By default, installs to project-local config (.claude/, .codex/, .cursor/, .zcode/, .minimax/, .agents/, .trae/, .qoder/, .codebuddy/, .workbuddy/, .opencode/, .openclaw/, .nanobot/, .pi/).
+Use --global to install to user-wide config (~/.claude/, ~/.codex/, ~/.cursor/, ~/.zcode/, ~/.minimax/, ~/.gemini/config/, ~/.trae/, ~/.qoder/, ~/.codebuddy/, ~/.workbuddy/, ~/.config/opencode/, ~/.openclaw/, ~/.nanobot/workspace/, ~/.pi/agent/).
 Hermes Agent, QoderWork, Kimi Code, and Alma use native user config at ~/.hermes/, ~/.qoderwork/, ~/.kimi-code/, and ~/.config/alma/.
 
-Supported environments: Claude Code, Codex, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, Hermes Agent, Alma.
+Supported environments: Claude Code, Codex, Cursor, ZCode, MiniMax Code, Antigravity, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, Hermes Agent, Alma.
 
 Examples:
   mnemon setup                              # Interactive: project-local install
@@ -37,6 +37,7 @@ Examples:
   mnemon setup --target cursor              # Non-interactive: Cursor skill only
   mnemon setup --target zcode --global      # Non-interactive: ZCode skill and user hooks
   mnemon setup --target minimax-code        # Non-interactive: MiniMax Code skill
+  mnemon setup --target antigravity         # Non-interactive: Antigravity skill and hooks
   mnemon setup --target trae                # Non-interactive: Trae skill and hooks
   mnemon setup --target qoder               # Non-interactive: Qoder skill and hooks
   mnemon setup --target qoderwork           # Non-interactive: QoderWork skill and hooks
@@ -53,7 +54,7 @@ Examples:
 }
 
 func init() {
-	setupCmd.Flags().StringVar(&setupTarget, "target", "", "target environment (claude-code, codex, cursor, zcode, minimax-code, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, alma)")
+	setupCmd.Flags().StringVar(&setupTarget, "target", "", "target environment (claude-code, codex, cursor, zcode, minimax-code, antigravity, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, alma)")
 	setupCmd.Flags().BoolVar(&setupEject, "eject", false, "remove mnemon integrations")
 	setupCmd.Flags().BoolVar(&setupYes, "yes", false, "auto-confirm all prompts (CI-friendly)")
 	setupCmd.Flags().BoolVar(&setupGlobal, "global", false, "install to user-wide config instead of project-local config")
@@ -61,8 +62,8 @@ func init() {
 }
 
 func runSetup(cmd *cobra.Command, args []string) error {
-	if setupTarget != "" && setupTarget != "claude-code" && setupTarget != "codex" && setupTarget != "cursor" && setupTarget != "zcode" && setupTarget != "minimax-code" && setupTarget != "trae" && setupTarget != "qoder" && setupTarget != "qoderwork" && setupTarget != "codebuddy" && setupTarget != "workbuddy" && setupTarget != "kimi" && setupTarget != "opencode" && setupTarget != "openclaw" && setupTarget != "nanobot" && setupTarget != "pi" && setupTarget != "hermes" && setupTarget != "alma" {
-		return fmt.Errorf("invalid target %q (must be claude-code, codex, cursor, zcode, minimax-code, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, or alma)", setupTarget)
+	if setupTarget != "" && setupTarget != "claude-code" && setupTarget != "codex" && setupTarget != "cursor" && setupTarget != "zcode" && setupTarget != "minimax-code" && setupTarget != "antigravity" && setupTarget != "trae" && setupTarget != "qoder" && setupTarget != "qoderwork" && setupTarget != "codebuddy" && setupTarget != "workbuddy" && setupTarget != "kimi" && setupTarget != "opencode" && setupTarget != "openclaw" && setupTarget != "nanobot" && setupTarget != "pi" && setupTarget != "hermes" && setupTarget != "alma" {
+		return fmt.Errorf("invalid target %q (must be claude-code, codex, cursor, zcode, minimax-code, antigravity, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, or alma)", setupTarget)
 	}
 
 	envs := setup.DetectEnvironments(setupGlobal)
@@ -98,7 +99,7 @@ func runInstallFlow(envs []setup.Environment) error {
 
 	if len(detected) == 0 {
 		fmt.Println("\nNo supported LLM CLI environments detected.")
-		fmt.Println("Install Claude Code, Codex, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, or Hermes Agent, then run 'mnemon setup' again.")
+		fmt.Println("Install Claude Code, Codex, Cursor, ZCode, MiniMax Code, Antigravity, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, or Hermes Agent, then run 'mnemon setup' again.")
 		return nil
 	}
 
@@ -148,6 +149,8 @@ func installEnv(env *setup.Environment) error {
 		err = installZCode(env)
 	case "minimax-code":
 		err = installMiniMaxCode(env)
+	case "antigravity":
+		err = installAntigravity(env)
 	case "trae":
 		err = installTrae(env)
 	case "qoder":
@@ -686,6 +689,101 @@ func installMiniMaxCode(env *setup.Environment) error {
 		fmt.Println("Run 'mnemon setup --eject --target minimax-code --global' to remove.")
 	} else {
 		fmt.Println("Run 'mnemon setup --eject --target minimax-code' to remove.")
+	}
+
+	return nil
+}
+
+// ─── Antigravity ───────────────────────────────────────────────────
+
+func installAntigravity(env *setup.Environment) error {
+	configDir := env.ConfigDir
+	globalInstall := setupGlobal
+
+	if !setupGlobal && !setupYes && setup.IsInteractive() {
+		home := setup.HomeDir()
+		localDir := ".agents"
+		globalDir := home + "/.gemini/config"
+		idx := setup.SelectOne("Install scope",
+			[]string{
+				fmt.Sprintf("Local — this workspace only (%s/)", localDir),
+				fmt.Sprintf("Global — all workspaces (%s/)", globalDir),
+			}, 0)
+		if idx == 1 {
+			configDir = globalDir
+			globalInstall = true
+		} else {
+			configDir = localDir
+		}
+	}
+
+	fmt.Printf("\nSetting up Antigravity (%s)...\n", configDir)
+
+	fmt.Println("\n[1/3] Skill")
+	if path, err := setup.AntigravityWriteSkill(configDir); err != nil {
+		setup.StatusError(0, 0, "Skill", err)
+		return err
+	} else {
+		setup.StatusOK(0, 0, "Skill", path)
+	}
+
+	fmt.Println("\n[2/3] Prompts")
+	var promptPath string
+	if path, err := setup.WritePromptFiles(); err != nil {
+		setup.StatusError(0, 0, "Prompts", err)
+		return err
+	} else {
+		setup.StatusOK(0, 0, "Prompts", path)
+		promptPath = path
+	}
+
+	fmt.Println("\n[3/3] Hooks")
+	hooks := []struct {
+		label    string
+		filename string
+		content  []byte
+	}{
+		{"Hook: prime", "prime.sh", assets.AntigravityPrimeHook},
+		{"Hook: remind", "remind.sh", assets.AntigravityRemindHook},
+		{"Hook: nudge", "stop.sh", assets.AntigravityStopHook},
+	}
+	if runtime.GOOS == "windows" {
+		hooks = []struct {
+			label    string
+			filename string
+			content  []byte
+		}{
+			{"Hook: prime", "prime.ps1", assets.AntigravityPrimeHookPowerShell},
+			{"Hook: remind", "remind.ps1", assets.AntigravityRemindHookPowerShell},
+			{"Hook: nudge", "stop.ps1", assets.AntigravityStopHookPowerShell},
+		}
+	}
+	for _, hook := range hooks {
+		if path, err := setup.AntigravityWriteHook(configDir, hook.filename, hook.content); err != nil {
+			setup.StatusError(0, 0, hook.label, err)
+			return err
+		} else {
+			setup.StatusOK(0, 0, hook.label, path)
+		}
+	}
+	if path, err := setup.AntigravityRegisterHooks(configDir); err != nil {
+		setup.StatusError(0, 0, "Hooks config", err)
+		return err
+	} else {
+		setup.StatusUpdated(0, 0, "Hooks config", path)
+	}
+
+	fmt.Println()
+	fmt.Println("Setup complete!")
+	fmt.Printf("  Skill   %s/skills/mnemon/SKILL.md\n", configDir)
+	fmt.Printf("  Hooks   %s/hooks.json (SessionStart, PreInvocation, Stop)\n", configDir)
+	fmt.Printf("  Prompts %s/ (guide.md, skill.md)\n", promptPath)
+	fmt.Println()
+	fmt.Println("Start a new Antigravity session to activate the mnemon skill and hooks.")
+	if globalInstall {
+		fmt.Println("Run 'mnemon setup --eject --target antigravity --global' to remove.")
+	} else {
+		fmt.Println("Run 'mnemon setup --eject --target antigravity' to remove.")
 	}
 
 	return nil
@@ -1656,6 +1754,12 @@ func ejectEnv(env *setup.Environment) error {
 
 	case "minimax-code":
 		errs := setup.MiniMaxCodeEject(env.ConfigDir)
+		if len(errs) > 0 {
+			return errs[0]
+		}
+
+	case "antigravity":
+		errs := setup.AntigravityEject(env.ConfigDir)
 		if len(errs) > 0 {
 			return errs[0]
 		}

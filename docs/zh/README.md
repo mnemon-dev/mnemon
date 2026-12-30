@@ -178,6 +178,19 @@ mnemon setup --target minimax-code --yes
 MiniMax Code 3.0.65 中，本地 Agent V2 路径不会触发可靠自动 recall 所需的
 用户提示生命周期 hook。
 
+### [Antigravity](https://antigravity.google/)
+
+```bash
+mnemon setup --target antigravity --yes
+```
+
+一条命令将 mnemon skill、prompt 文件和生命周期 hooks 部署到 Antigravity
+App 和 CLI（`agy`）共用的 customization 布局。工作区安装使用 `.agents/`；
+添加 `--global` 后安装到 `~/.gemini/config/`，供所有工作区使用。Hooks 注册在
+`hooks.json` 的 `mnemon` 定义下：`SessionStart` 注入记忆状态与指引，
+`PreInvocation` 在每轮首次模型调用前提醒 recall，`Stop` 在结束前提示评估
+durable-memory 回写。
+
 ### [TRAE](https://www.trae.ai/) (TRAE Work)
 
 ```bash
@@ -382,7 +395,7 @@ store 可见。**Remind** 触发 recall 判断。**Nudge** 触发 writeback 判�
 
 - **零用户操作** — 安装一次；支持 hook 的 runtime 可用 hook，minimal runtime 可用持久规则
 - **LLM 监督式** — 宿主 LLM 主动决定记什么、更新什么、遗忘什么；无内嵌 LLM，无 API 密钥
-- **多框架支持** — Claude Code、Codex、Cursor、ZCode、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent（hooks/plugins）、OpenClaw（plugins）、Pi（extensions）、MiniMax Code 和 Nanobot（skills）、DeepSeek Harness（通过 dsh-mnemon 插件）等
+- **多框架支持** — Claude Code、Codex、Cursor、ZCode、Antigravity、TRAE/TRAE Work、Qoder/QoderWork、CodeBuddy、WorkBuddy、Kimi Code、OpenCode 和 Hermes Agent（hooks/plugins）、OpenClaw（plugins）、Pi（extensions）、MiniMax Code 和 Nanobot（skills）、DeepSeek Harness（通过 dsh-mnemon 插件）等
 - **Runtime 原生集成** — 各 runtime 的 `SKILL.md`、共享 `guide.md`，以及受支持的 hook 或 extension
 - **四图架构** — 时序、实体、因果、语义四种边，不仅仅是向量相似度
 - **意图原生协议** — 三个原语（`remember`、`link`、`recall`）映射到 LLM 的认知词汇而非数据库语法；结构化 JSON 输出，带信号透明度

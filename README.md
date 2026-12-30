@@ -193,6 +193,20 @@ releases discover both roots natively. The integration is intentionally
 skill-only: in MiniMax Code 3.0.65, the local Agent V2 path does not dispatch
 the user-prompt lifecycle hook required for dependable automatic recall.
 
+### [Antigravity](https://antigravity.google/)
+
+```bash
+mnemon setup --target antigravity --yes
+```
+
+One command deploys the mnemon skill, prompt files, and lifecycle hooks for
+both the Antigravity App and CLI (`agy`), which share one customization
+layout. Workspace installs go to `.agents/`; add `--global` to install to
+`~/.gemini/config/` for all workspaces. Hooks are registered under the
+`mnemon` definition in `hooks.json`: `SessionStart` primes memory status and
+guidance, `PreInvocation` adds a recall reminder on the first model call of a
+turn, and `Stop` prompts for durable-memory writeback before finishing.
+
 ### [TRAE](https://www.trae.ai/) (TRAE Work)
 
 ```bash
@@ -410,7 +424,7 @@ memory is useful.
 
 - **Zero user-side operation** — install once; supported runtimes can use hooks, minimal runtimes can use persistent rules
 - **LLM-supervised** — the host LLM decides what to remember, update, and forget; no embedded LLM, no API keys
-- **Multi-framework support** — Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
+- **Multi-framework support** — Claude Code, Codex, Cursor, ZCode, Antigravity, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
 - **Runtime-native integration** — runtime-specific `SKILL.md`, shared `guide.md`, and supported hooks or extensions
 - **Four-graph architecture** — temporal, entity, causal, and semantic edges, not just vector similarity
 - **Intent-native protocol** — three primitives (`remember`, `link`, `recall`) map to the LLM's cognitive vocabulary, not database syntax; structured JSON output with signal transparency

@@ -68,6 +68,27 @@ var ZCodeStopHookPowerShell []byte
 //go:embed minimax/SKILL.md
 var MiniMaxCodeSkill []byte
 
+//go:embed antigravity/SKILL.md
+var AntigravitySkill []byte
+
+//go:embed antigravity/prime.sh
+var AntigravityPrimeHook []byte
+
+//go:embed antigravity/remind.sh
+var AntigravityRemindHook []byte
+
+//go:embed antigravity/stop.sh
+var AntigravityStopHook []byte
+
+//go:embed antigravity/prime.ps1
+var AntigravityPrimeHookPowerShell []byte
+
+//go:embed antigravity/remind.ps1
+var AntigravityRemindHookPowerShell []byte
+
+//go:embed antigravity/stop.ps1
+var AntigravityStopHookPowerShell []byte
+
 //go:embed trae/SKILL.md
 var TraeSkill []byte
 
@@ -199,5 +220,5 @@ var AlmaMemShim []byte
 
 // All returns the embedded filesystem for inspection.
 //
-//go:embed claude codex cursor zcode minimax trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma
+//go:embed claude codex cursor zcode minimax antigravity trae qoder qoderwork codebuddy workbuddy kimi opencode openclaw nanoclaw nanobot pi hermes alma
 var All embed.FS

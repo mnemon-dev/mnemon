@@ -9,8 +9,8 @@ import (
 
 // Environment describes a detected LLM CLI environment.
 type Environment struct {
-	Name      string // "claude-code", "codex", "cursor", "zcode", "minimax-code", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma"
-	Display   string // "Claude Code", "Codex", "Cursor", "ZCode", "MiniMax Code", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma"
+	Name      string // "claude-code", "codex", "cursor", "zcode", "minimax-code", "antigravity", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma"
+	Display   string // "Claude Code", "Codex", "Cursor", "ZCode", "MiniMax Code", "Antigravity", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma"
 	Detected  bool   // CLI binary or global config dir found
 	BinPath   string // exec.LookPath result
 	Installed bool   // mnemon integration present at ConfigDir
@@ -34,6 +34,7 @@ func DetectEnvironments(global bool) []Environment {
 		detectCursor(global),
 		detectZCode(global),
 		detectMiniMaxCode(global),
+		detectAntigravity(global),
 		detectTrae(global),
 		detectQoder(global),
 		detectQoderWork(),
@@ -244,6 +245,60 @@ func detectMiniMaxCode(global bool) Environment {
 	skillPath := filepath.Join(configDir, "skills", "mnemon", "SKILL.md")
 	if _, err := os.Stat(skillPath); err == nil {
 		env.Installed = true
+	}
+
+	return env
+}
+
+// detectAntigravity probes for Google Antigravity. The App and the CLI (agy)
+// share one customization layout: user-wide config lives in ~/.gemini/config
+// and workspace config in .agents, each holding skills/ and hooks.json.
+func detectAntigravity(global bool) Environment {
+	home := HomeDir()
+	globalDir := filepath.Join(home, ".gemini", "config")
+	localDir := ".agents"
+
+	configDir := localDir
+	if global {
+		configDir = globalDir
+	}
+
+	env := Environment{
+		Name:      "antigravity",
+		Display:   "Antigravity",
+		ConfigDir: configDir,
+	}
+
+	if binPath, err := exec.LookPath("agy"); err == nil {
+		env.Detected = true
+		env.BinPath = binPath
+	}
+	// The App keeps its data under ~/.gemini/antigravity and the CLI under
+	// ~/.gemini/antigravity-cli; either one (or the shared config dir) counts.
+	for _, dir := range []string{
+		globalDir,
+		filepath.Join(home, ".gemini", "antigravity"),
+		filepath.Join(home, ".gemini", "antigravity-cli"),
+	} {
+		if _, err := os.Stat(dir); err == nil {
+			env.Detected = true
+			break
+		}
+	}
+
+	skillPath := filepath.Join(configDir, "skills", "mnemon", "SKILL.md")
+	if _, err := os.Stat(skillPath); err == nil {
+		env.Installed = true
+	} else if data, err := ReadJSONFile(filepath.Join(configDir, "hooks.json")); err == nil {
+		if entry, ok := data["mnemon"]; ok && containsMnemonHookPath(entry) {
+			env.Installed = true
+		}
+	}
+
+	if env.BinPath != "" {
+		if out, err := exec.Command(env.BinPath, "--version").Output(); err == nil {
+			env.Version = cleanVersion(strings.TrimSpace(string(out)))
+		}
 	}
 
 	return env
