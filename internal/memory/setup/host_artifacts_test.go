@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/mnemon-dev/mnemon/internal/memory/setup/assets"
@@ -19,6 +20,7 @@ func TestHostSkillAndHookArtifacts(t *testing.T) {
 		writeSkill writeSkill
 		writeHook  writeHook
 	}{
+		{name: "Antigravity", skill: assets.AntigravitySkill, writeSkill: AntigravityWriteSkill, writeHook: AntigravityWriteHook},
 		{name: "CodeBuddy", skill: assets.CodeBuddySkill, writeSkill: CodeBuddyWriteSkill, writeHook: CodeBuddyWriteHook},
 		{name: "Cursor", skill: assets.CursorSkill, writeSkill: CursorWriteSkill, writeHook: CursorWriteHook},
 		{name: "Kimi", skill: assets.KimiSkill, writeSkill: KimiWriteSkill, writeHook: KimiWriteHook},
@@ -58,7 +60,7 @@ func TestHostSkillAndHookArtifacts(t *testing.T) {
 			if err != nil {
 				t.Fatalf("stat hook: %v", err)
 			}
-			if info.Mode().Perm() != 0o755 {
+			if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
 				t.Fatalf("hook permissions = %v, want 0755", info.Mode().Perm())
 			}
 			writtenHook, err := os.ReadFile(hookPath)

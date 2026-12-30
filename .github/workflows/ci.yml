@@ -85,8 +85,11 @@ jobs:
       - name: Test Windows command and storage boundaries
         run: go test ./cmd ./cmd/memory ./cmd/mnemon-index ./cmd/horizon ./internal/memory/store ./pkg/internal/... ./pkg/index -count=1
 
+      - name: Test Windows Antigravity setup
+        run: go test ./internal/memory/setup -run '^(TestAntigravity|TestDetectAntigravity|TestHostSkillAndHookArtifacts)' -count=1
+
       - name: Test Windows PowerShell hook assets
-        run: go test ./internal/memory/setup/assets -run '^TestZCodePrimeHookPowerShell' -count=1
+        run: go test ./internal/memory/setup/assets -run '^Test(ZCode|Antigravity).*PowerShell' -count=1
 
       - name: Test Windows npm tooling
         run: npm test --prefix npm/cli

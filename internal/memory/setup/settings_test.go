@@ -6,6 +6,22 @@ import (
 	"testing"
 )
 
+func TestReadJSONFileToleratesUTF8BOM(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	input := append([]byte{0xef, 0xbb, 0xbf}, []byte(`{"mnemon":{"enabled":true}}`)...)
+	if err := os.WriteFile(path, input, 0644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	got, err := ReadJSONFile(path)
+	if err != nil {
+		t.Fatalf("read utf8-bom json file: %v", err)
+	}
+	mnemon, ok := got["mnemon"].(map[string]any)
+	if !ok || mnemon["enabled"] != true {
+		t.Fatalf("unexpected parsed content: %#v", got)
+	}
+}
+
 func TestReadJSONFileToleratesLineCommentsAndTrailingCommas(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	input := `{

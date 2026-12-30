@@ -4,13 +4,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
 // Environment describes a detected LLM CLI environment.
 type Environment struct {
-	Name      string // "claude-code", "codex", "cursor", "zcode", "minimax-code", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma"
-	Display   string // "Claude Code", "Codex", "Cursor", "ZCode", "MiniMax Code", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma"
+	Name      string // "claude-code", "codex", "cursor", "zcode", "minimax-code", "trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode", "openclaw", "nanobot", "pi", "hermes", "alma", "antigravity"
+	Display   string // "Claude Code", "Codex", "Cursor", "ZCode", "MiniMax Code", "Trae", "Qoder", "QoderWork", "CodeBuddy", "WorkBuddy", "Kimi Code", "OpenCode", "OpenClaw", "Nanobot", "Pi", "Hermes Agent", "Alma", "Antigravity"
 	Detected  bool   // CLI binary or global config dir found
 	BinPath   string // exec.LookPath result
 	Installed bool   // mnemon integration present at ConfigDir
@@ -46,6 +47,7 @@ func DetectEnvironments(global bool) []Environment {
 		detectPi(global),
 		detectHermes(),
 		detectAlma(),
+		detectAntigravity(global),
 	}
 }
 
@@ -718,4 +720,150 @@ func detectHermes() Environment {
 	}
 
 	return env
+}
+
+type antigravityProbe struct {
+	home          string
+	localAppData  string
+	systemAppsDir string
+	goos          string
+	lookPath      func(string) (string, error)
+}
+
+func detectAntigravity(global bool) Environment {
+	env := detectAntigravityWith(antigravityProbe{
+		home:          HomeDir(),
+		localAppData:  os.Getenv("LOCALAPPDATA"),
+		systemAppsDir: "/Applications",
+		goos:          runtime.GOOS,
+		lookPath:      exec.LookPath,
+	}, global)
+
+	// Only probe --version on the agy CLI binary, never on Electron GUI apps.
+	if env.BinPath != "" {
+		if out, err := exec.Command(env.BinPath, "--version").Output(); err == nil {
+			env.Version = cleanVersion(strings.TrimSpace(string(out)))
+		}
+	}
+
+	return env
+}
+
+func detectAntigravityWith(probe antigravityProbe, global bool) Environment {
+	globalDir := filepath.Join(probe.home, ".gemini", "config")
+	configDir := ".agents"
+	if global {
+		configDir = globalDir
+	}
+
+	env := Environment{
+		Name:      "antigravity",
+		Display:   "Antigravity",
+		ConfigDir: configDir,
+	}
+
+	if binPath := detectAntigravityCLI(probe); binPath != "" {
+		env.Detected = true
+		env.BinPath = binPath
+	}
+	if !env.Detected && hasAntigravityStateDir(probe.home) {
+		env.Detected = true
+	}
+	if !env.Detected && hasAntigravityDesktopApp(probe) {
+		env.Detected = true
+	}
+	if antigravityInstalled(configDir) {
+		env.Installed = true
+		env.Detected = true
+	}
+
+	return env
+}
+
+func detectAntigravityCLI(probe antigravityProbe) string {
+	if probe.lookPath != nil {
+		if binPath, err := probe.lookPath("agy"); err == nil && binPath != "" {
+			return binPath
+		}
+	}
+
+	var fallback string
+	if probe.goos == "windows" {
+		if probe.localAppData != "" {
+			fallback = filepath.Join(probe.localAppData, "agy", "bin", "agy.exe")
+		}
+	} else if probe.home != "" {
+		fallback = filepath.Join(probe.home, ".local", "bin", "agy")
+	}
+
+	if fallback != "" {
+		if info, err := os.Stat(fallback); err == nil && !info.IsDir() {
+			return fallback
+		}
+	}
+	return ""
+}
+
+func hasAntigravityStateDir(home string) bool {
+	if home == "" {
+		return false
+	}
+	// Check Antigravity-specific subdirectories only; never stat bare ~/.gemini
+	// so Gemini CLI users do not get false-positive detections.
+	for _, sub := range []string{"config", "antigravity", "antigravity-cli", "antigravity-ide"} {
+		if _, err := os.Stat(filepath.Join(home, ".gemini", sub)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAntigravityDesktopApp(probe antigravityProbe) bool {
+	switch probe.goos {
+	case "darwin":
+		return hasAntigravityDarwinApp(probe.systemAppsDir, probe.home)
+	case "windows":
+		if probe.localAppData == "" {
+			return false
+		}
+		appPath := filepath.Join(probe.localAppData, "Programs", "antigravity", "Antigravity.exe")
+		_, err := os.Stat(appPath)
+		return err == nil
+	case "linux":
+		if probe.lookPath == nil {
+			return false
+		}
+		_, err := probe.lookPath("antigravity-app")
+		return err == nil
+	default:
+		return false
+	}
+}
+
+func hasAntigravityDarwinApp(systemAppsDir, home string) bool {
+	if systemAppsDir != "" {
+		if _, err := os.Stat(filepath.Join(systemAppsDir, "Antigravity.app")); err == nil {
+			return true
+		}
+	}
+	if home != "" {
+		if _, err := os.Stat(filepath.Join(home, "Applications", "Antigravity.app")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func antigravityInstalled(configDir string) bool {
+	skillPath := filepath.Join(configDir, "skills", "mnemon", "SKILL.md")
+	if _, err := os.Stat(skillPath); err == nil {
+		return true
+	}
+	hooksPath := filepath.Join(configDir, "hooks.json")
+	if data, err := ReadJSONFile(hooksPath); err == nil {
+		if _, ok := data["mnemon"]; ok || containsMnemon(data) {
+			return true
+		}
+	}
+	return false
 }
