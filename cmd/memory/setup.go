@@ -1,9 +1,12 @@
+// not Bend: register Freehand in upstream Mnemon's Go Cobra command.
+
 package memory
 
 import (
 	"fmt"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/mnemon-dev/mnemon/internal/memory/setup"
@@ -13,6 +16,11 @@ import (
 )
 
 var (
+	setupTargets = []string{
+		"claude-code", "codex", "freehand", "cursor", "zcode", "minimax-code",
+		"trae", "qoder", "qoderwork", "codebuddy", "workbuddy", "kimi", "opencode",
+		"openclaw", "nanobot", "pi", "hermes", "alma",
+	}
 	setupTarget string
 	setupEject  bool
 	setupYes    bool
@@ -24,16 +32,17 @@ var setupCmd = &cobra.Command{
 	Short: "Deploy mnemon into LLM CLI environments",
 	Long: `Detect installed LLM CLIs and deploy mnemon integration.
 
-By default, installs to project-local config (.claude/, .codex/, .cursor/, .zcode/, .minimax/, .trae/, .qoder/, .codebuddy/, .workbuddy/, .opencode/, .openclaw/, .nanobot/, .pi/).
-Use --global to install to user-wide config (~/.claude/, ~/.codex/, ~/.cursor/, ~/.zcode/, ~/.minimax/, ~/.trae/, ~/.qoder/, ~/.codebuddy/, ~/.workbuddy/, ~/.config/opencode/, ~/.openclaw/, ~/.nanobot/workspace/, ~/.pi/agent/).
+By default, installs to project-local config (.claude/, .codex/, .freehand/, .cursor/, .zcode/, .minimax/, .trae/, .qoder/, .codebuddy/, .workbuddy/, .opencode/, .openclaw/, .nanobot/, .pi/).
+Use --global to install to user-wide config (~/.claude/, ~/.codex/, ~/.freehand/ (or $FREEHAND_HOME/), ~/.cursor/, ~/.zcode/, ~/.minimax/, ~/.trae/, ~/.qoder/, ~/.codebuddy/, ~/.workbuddy/, ~/.config/opencode/, ~/.openclaw/, ~/.nanobot/workspace/, ~/.pi/agent/).
 Hermes Agent, QoderWork, Kimi Code, and Alma use native user config at ~/.hermes/, ~/.qoderwork/, ~/.kimi-code/, and ~/.config/alma/.
 
-Supported environments: Claude Code, Codex, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, Hermes Agent, Alma.
+Supported environments: Claude Code, Codex, Freehand, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, Hermes Agent, Alma.
 
 Examples:
   mnemon setup                              # Interactive: project-local install
   mnemon setup --global                     # Interactive: user-wide install
   mnemon setup --target claude-code         # Non-interactive: Claude Code only
+  mnemon setup --target freehand --yes      # Freehand skill in this project
   mnemon setup --target cursor              # Non-interactive: Cursor skill only
   mnemon setup --target zcode --global      # Non-interactive: ZCode skill and user hooks
   mnemon setup --target minimax-code        # Non-interactive: MiniMax Code skill
@@ -53,7 +62,7 @@ Examples:
 }
 
 func init() {
-	setupCmd.Flags().StringVar(&setupTarget, "target", "", "target environment (claude-code, codex, cursor, zcode, minimax-code, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, alma)")
+	setupCmd.Flags().StringVar(&setupTarget, "target", "", "target environment ("+strings.Join(setupTargets, ", ")+")")
 	setupCmd.Flags().BoolVar(&setupEject, "eject", false, "remove mnemon integrations")
 	setupCmd.Flags().BoolVar(&setupYes, "yes", false, "auto-confirm all prompts (CI-friendly)")
 	setupCmd.Flags().BoolVar(&setupGlobal, "global", false, "install to user-wide config instead of project-local config")
@@ -61,8 +70,8 @@ func init() {
 }
 
 func runSetup(cmd *cobra.Command, args []string) error {
-	if setupTarget != "" && setupTarget != "claude-code" && setupTarget != "codex" && setupTarget != "cursor" && setupTarget != "zcode" && setupTarget != "minimax-code" && setupTarget != "trae" && setupTarget != "qoder" && setupTarget != "qoderwork" && setupTarget != "codebuddy" && setupTarget != "workbuddy" && setupTarget != "kimi" && setupTarget != "opencode" && setupTarget != "openclaw" && setupTarget != "nanobot" && setupTarget != "pi" && setupTarget != "hermes" && setupTarget != "alma" {
-		return fmt.Errorf("invalid target %q (must be claude-code, codex, cursor, zcode, minimax-code, trae, qoder, qoderwork, codebuddy, workbuddy, kimi, opencode, openclaw, nanobot, pi, hermes, or alma)", setupTarget)
+	if setupTarget != "" && !slices.Contains(setupTargets, setupTarget) {
+		return fmt.Errorf("invalid target %q (must be one of: %s)", setupTarget, strings.Join(setupTargets, ", "))
 	}
 
 	envs := setup.DetectEnvironments(setupGlobal)
@@ -98,7 +107,7 @@ func runInstallFlow(envs []setup.Environment) error {
 
 	if len(detected) == 0 {
 		fmt.Println("\nNo supported LLM CLI environments detected.")
-		fmt.Println("Install Claude Code, Codex, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, or Hermes Agent, then run 'mnemon setup' again.")
+		fmt.Println("Install Claude Code, Codex, Freehand, Cursor, ZCode, MiniMax Code, Trae, Qoder, QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, OpenClaw, Nanobot, Pi, or Hermes Agent, then run 'mnemon setup' again.")
 		return nil
 	}
 
@@ -142,6 +151,8 @@ func installEnv(env *setup.Environment) error {
 		err = installClaudeCode(env)
 	case "codex":
 		err = installCodex(env)
+	case "freehand":
+		err = installFreehand(env)
 	case "cursor":
 		err = installCursor(env)
 	case "zcode":
@@ -410,6 +421,37 @@ func installCodex(env *setup.Environment) error {
 	fmt.Println("Start a new Codex session to activate.")
 	fmt.Println("Run 'mnemon setup --eject --target codex' to remove.")
 
+	return nil
+}
+
+// ─── Freehand ──────────────────────────────────────────────────────
+
+// Freehand discovers a standalone skill without hooks or shared prompt files.
+func installFreehand(env *setup.Environment) error {
+	dir, global := env.ConfigDir, setupGlobal
+	if !global && !setupYes && setup.IsInteractive() {
+		profile := setup.FreehandGlobalDir()
+		if setup.SelectOne("Install scope", []string{
+			fmt.Sprintf("Local — this project only (%s/)", dir),
+			fmt.Sprintf("Global — all projects (%s/)", profile),
+		}, 0) == 1 {
+			dir, global = profile, true
+		}
+	}
+	path, err := setup.FreehandWriteSkill(dir)
+	if err != nil {
+		setup.StatusError(1, 1, "Freehand skill", err)
+		return err
+	}
+	setup.StatusOK(1, 1, "Freehand skill", path)
+	fmt.Println("Check 'freehand skills', then start a new Freehand session.")
+	flag := ""
+	if global {
+		flag = " --global"
+	} else {
+		fmt.Println("Freehand loads project skills only in trusted folders.")
+	}
+	fmt.Printf("Run 'mnemon setup --eject --target freehand%s' to remove.\n", flag)
 	return nil
 }
 
@@ -1641,6 +1683,13 @@ func ejectEnv(env *setup.Environment) error {
 		if len(errs) > 0 {
 			return errs[0]
 		}
+
+	case "freehand":
+		if err := setup.FreehandEject(env.ConfigDir); err != nil {
+			setup.StatusError(1, 1, "Freehand skill", err)
+			return err
+		}
+		setup.StatusOK(1, 1, "Freehand skill", "not installed in "+env.ConfigDir)
 
 	case "cursor":
 		errs := setup.CursorEject(env.ConfigDir)

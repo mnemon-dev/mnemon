@@ -64,6 +64,7 @@ mnemon setup --global
 # Non-interactive: specific target only
 mnemon setup --target claude-code
 mnemon setup --target codex
+mnemon setup --target freehand --yes
 mnemon setup --target cursor
 mnemon setup --target zcode --global
 mnemon setup --target minimax-code
@@ -91,9 +92,25 @@ mnemon setup --eject --target claude-code
 | Flag | Default | Description |
 |---|---|---|
 | `--global` | `false` | Install to user-wide config instead of project-local (required for ZCode lifecycle hooks; MiniMax Code installs to `~/.minimax/`; recommended for Nanobot: installs to `~/.nanobot/workspace/`; Pi installs to `~/.pi/agent/`; Hermes installs to `~/.hermes/`; QoderWork installs to `~/.qoderwork/`; Kimi Code installs to `~/.kimi-code/` or `$KIMI_CODE_HOME/`; OpenCode installs to `~/.config/opencode/`; Alma always uses `~/.config/alma/`) |
-| `--target <name>` | (auto-detect) | Target environment: `claude-code`, `codex`, `cursor`, `zcode`, `minimax-code`, `trae`, `qoder`, `qoderwork`, `codebuddy`, `workbuddy`, `kimi`, `opencode`, `openclaw`, `nanobot`, `pi`, `hermes`, or `alma` |
+| `--target <name>` | (auto-detect) | Target environment: `claude-code`, `codex`, `freehand`, `cursor`, `zcode`, `minimax-code`, `trae`, `qoder`, `qoderwork`, `codebuddy`, `workbuddy`, `kimi`, `opencode`, `openclaw`, `nanobot`, `pi`, `hermes`, or `alma` |
 | `--eject` | `false` | Remove mnemon integrations |
 | `--yes` | `false` | Auto-confirm all prompts |
+
+### Freehand
+
+`mnemon setup --target freehand --yes` installs `.freehand/skills/mnemon/SKILL.md`.
+Freehand 0.2.1 looks in the current folder and Git root of a trusted project.
+For all projects, add `--global` to install under `$FREEHAND_HOME/skills/mnemon/`
+(default `~/.freehand/skills/mnemon/`). The project skill takes precedence.
+The scope controls skill discovery; use `--store` to select a memory store.
+
+Check the path with `freehand skills` and start a new session. Freehand can
+choose the skill from its description, or you can invoke `/mnemon`. The skill
+uses the `mnemon` executable on `PATH`. It installs no lifecycle hooks and
+does not edit `AGENTS.md` or capture conversations automatically.
+
+Run `mnemon setup --target freehand --eject` with the same scope to remove
+the skill. If the file differs from the bundled copy, move it aside first.
 
 ### OpenCode
 

@@ -150,6 +150,18 @@ mnemon setup --target codex --yes
 One command deploys the mnemon skill, prompt files, and Codex lifecycle hooks
 (`SessionStart`, `UserPromptSubmit`, `Stop`) in `.codex/hooks.json`.
 
+### Freehand
+
+```bash
+mnemon setup --target freehand --yes
+freehand skills
+```
+
+In a trusted project, start a new Freehand session and use `/mnemon` to
+recall a decision or save a preference. Add `--global` to the setup command
+to install the skill for your Freehand profile. See [Freehand setup](docs/USAGE.md#freehand)
+for paths, scope and removal.
+
 ### [Cursor](https://cursor.com/)
 
 ```bash
@@ -410,7 +422,7 @@ memory is useful.
 
 - **Zero user-side operation** — install once; supported runtimes can use hooks, minimal runtimes can use persistent rules
 - **LLM-supervised** — the host LLM decides what to remember, update, and forget; no embedded LLM, no API keys
-- **Multi-framework support** — Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
+- **Multi-framework support** — Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork, CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent (hooks/plugins), OpenClaw (plugins), Pi (extensions), Alma (skill + `app.ready` hook), MiniMax Code, Freehand and Nanobot (skills), DeepSeek Harness (via the dsh-mnemon plugin), and more
 - **Runtime-native integration** — runtime-specific `SKILL.md`, shared `guide.md`, and supported hooks or extensions
 - **Four-graph architecture** — temporal, entity, causal, and semantic edges, not just vector similarity
 - **Intent-native protocol** — three primitives (`remember`, `link`, `recall`) map to the LLM's cognitive vocabulary, not database syntax; structured JSON output with signal transparency
@@ -428,6 +440,7 @@ All your local agentic AIs — across sessions and frameworks — sharing one po
   Claude Code ───────┐
                      │
   Codex ─────────────┤
+  Freehand ──────────┤
                      │
   Cursor ────────────┤
                      │
@@ -470,7 +483,7 @@ The foundation is in place: a single `~/.mnemon` database that any agent can
 read and write. Claude Code, Codex, Cursor, ZCode, TRAE/TRAE Work, Qoder/QoderWork,
 CodeBuddy, WorkBuddy, Kimi Code, OpenCode, and Hermes Agent setup automate hook/plugin installation;
 OpenClaw can use plugin hooks; Pi integrates via native skills and TypeScript
-lifecycle extensions; MiniMax Code and Nanobot integrate via skill files; NanoClaw integrates
+lifecycle extensions; MiniMax Code, Freehand and Nanobot integrate via skill files; NanoClaw integrates
 via container skills and volume mounts. The same integration bundle can be installed in any
 LLM CLI that supports skills, rules, system prompts, or event hooks.
 
