@@ -23,10 +23,14 @@ func openRecallFilterStore(t *testing.T) *store.DB {
 	oldDir, oldStore, oldReadOnly, oldModel := dataDir, storeName, readOnly, embedModel
 	oldBasic, oldBrief, oldVerbose, oldLimit := recBasic, recBrief, recVerbose, recLimit
 	oldCategory, oldSource, oldIntent, oldExcerpt := recCategory, recSource, recIntent, recExcerpt
+	oldTag, oldSearchTag := recTag, searchTag
+	oldSearchLimit, oldSearchBrief, oldSearchExcerpt := searchLimit, searchBrief, searchExcerpt
 	t.Cleanup(func() {
 		dataDir, storeName, readOnly, embedModel = oldDir, oldStore, oldReadOnly, oldModel
 		recBasic, recBrief, recVerbose, recLimit = oldBasic, oldBrief, oldVerbose, oldLimit
 		recCategory, recSource, recIntent, recExcerpt = oldCategory, oldSource, oldIntent, oldExcerpt
+		recTag, searchTag = oldTag, oldSearchTag
+		searchLimit, searchBrief, searchExcerpt = oldSearchLimit, oldSearchBrief, oldSearchExcerpt
 	})
 	t.Setenv("MNEMON_EMBED_ENDPOINT", "http://127.0.0.1:1")
 	t.Setenv("MNEMON_EMBED_PROTOCOL", "ollama")
@@ -34,6 +38,8 @@ func openRecallFilterStore(t *testing.T) *store.DB {
 	dataDir, storeName, readOnly, embedModel = t.TempDir(), "recall-filter", false, "test-model"
 	recBasic, recBrief, recVerbose, recLimit = false, false, false, 10
 	recCategory, recSource, recIntent, recExcerpt = "", "", "GENERAL", 240
+	recTag, searchTag = "", ""
+	searchLimit, searchBrief, searchExcerpt = 10, false, 240
 	db, err := store.Open(store.StoreDir(dataDir, storeName))
 	if err != nil {
 		t.Fatal(err)
@@ -221,5 +227,67 @@ func TestRecallFilterConfinesGraphTraversal(t *testing.T) {
 	}
 	if slices.Contains(got, "behind-outside") {
 		t.Errorf("traversal crossed an excluded memory to reach %q: %v", "behind-outside", got)
+	}
+}
+
+// TestRecallAndSearchHonorTagFilter covers the scope convention from #131:
+// decisions that only apply inside one project carry a scope:<id> tag, and
+// --tag keeps recall and search inside that scope. Matching is exact, like
+// --cat and --source.
+func TestRecallAndSearchHonorTagFilter(t *testing.T) {
+	db := openRecallFilterStore(t)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	add := func(id, content string, tags []string) {
+		t.Helper()
+		if err := db.InsertInsight(&model.Insight{
+			ID: id, Content: content, Category: model.CategoryDecision, Source: "agent",
+			Importance: 5, Tags: tags, Entities: []string{}, CreatedAt: now, UpdatedAt: now,
+		}); err != nil {
+			t.Fatalf("insert %s: %v", id, err)
+		}
+	}
+	add("project-a", "API error responses use RFC 7807 problem details", []string{"scope:project-a"})
+	add("project-b", "API error responses use the custom error envelope", []string{"scope:project-b"})
+	add("global", "API error responses never leak stack traces", []string{})
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		tag  string
+		want []string
+	}{
+		{"scope:project-a", []string{"project-a"}},
+		{"scope:project-b", []string{"project-b"}},
+		{"scope:project", []string{}},
+		{"Scope:project-a", []string{}},
+		{"", []string{"global", "project-a", "project-b"}},
+	} {
+		for _, basic := range []bool{false, true} {
+			recBasic, recTag = basic, tc.tag
+			if got := recalledIDs(t, "error responses"); !slices.Equal(got, tc.want) {
+				t.Errorf("recall --basic=%v --tag %q: got %v, want %v", basic, tc.tag, got, tc.want)
+			}
+		}
+		searchTag = tc.tag
+		out := captureStdout(t, func() {
+			if err := searchCmd.RunE(searchCmd, []string{"error", "responses"}); err != nil {
+				t.Fatal(err)
+			}
+		})
+		var rows []struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(out), &rows); err != nil {
+			t.Fatalf("search --tag %q: decode: %v\n%s", tc.tag, err, out)
+		}
+		got := []string{}
+		for _, r := range rows {
+			got = append(got, r.ID)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("search --tag %q: got %v, want %v", tc.tag, got, tc.want)
+		}
 	}
 }

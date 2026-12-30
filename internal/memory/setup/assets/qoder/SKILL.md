@@ -9,6 +9,7 @@ description: Persistent memory CLI for LLM agents. Store facts, recall past know
 
 1. **Remember**: `mnemon remember "<fact>" --cat <cat> --imp <1-5> --entities "e1,e2" --source agent`
    - Only exact content repeats are skipped; distinct content is stored and diff suggestions are advisory.
+   - Scope: if a fact only applies in one context (a project, repo, or client), say so in the content and tag it `--tags "scope:<id>"`; recall or search with `--tag "scope:<id>"` to stay inside that context.
    - To retire a superseded memory, store and verify the new fact, then explicitly run `mnemon forget <old-id>`.
    - Output includes `action` (added/skipped), `semantic_candidates`, and `causal_candidates`.
 2. **Link** (evaluate candidates from step 1 using judgment):

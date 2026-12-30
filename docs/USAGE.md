@@ -171,6 +171,9 @@ mnemon recall "why did we choose Qdrant" --intent WHY
 # Recall with category/source filter
 mnemon recall "auth" --cat decision --source agent
 
+# Recall inside one scope (see "Scoping memories with tags" below)
+mnemon recall "error responses" --tag scope:project-a
+
 # Score results with the decision-model judge and drop irrelevant ones
 MNEMON_JUDGE_MODEL=clef mnemon recall "vector database" --judge --judge-min 0.5
 
@@ -225,6 +228,7 @@ linked directly to the older one, which stays superseded.
 | `--intent` | (auto-detect) | Override intent: `WHY`, `WHEN`, `ENTITY`, `GENERAL` |
 | `--cat` | | Filter by category |
 | `--source` | | Filter by source |
+| `--tag` | | Filter by exact tag (also on `search`) |
 | `--basic` | `false` | Use simple SQL LIKE matching instead of smart recall |
 | `--brief` | `false` | Emit compact JSON with short excerpts for discovery; fetch selected full content with `mnemon show <id>` |
 | `--excerpt-chars` | `240` | Maximum Unicode characters per `--brief` excerpt |
@@ -232,8 +236,29 @@ linked directly to the older one, which stays superseded.
 | `--judge-min` | `0.5` | Minimum judge relevance (0-1) a result needs to be kept with `--judge` |
 | `--verbose` | `false` | Output full recall response (signals, meta, timestamps) |
 
-`--cat` and `--source` match the stored value exactly, case included. With both,
-a memory must match both. This holds for smart and `--basic` recall.
+`--cat`, `--source`, and `--tag` match the stored value exactly, case
+included; `--tag` must equal one whole stored tag, not a prefix of it. With
+several filters, a memory must match all of them. This holds for smart and
+`--basic` recall, and `--tag` works the same way on `search`.
+
+#### Scoping memories with tags
+
+A memory that only applies inside one context — a project, repository, or
+client — can carry that scope as a tag instead of relying on the content
+alone:
+
+```bash
+mnemon remember "API error responses use RFC 7807 problem details" \
+  --cat decision --imp 5 --tags "scope:project-a" --source agent
+mnemon recall "error responses" --tag scope:project-a
+mnemon search "error responses" --tag scope:project-a
+```
+
+Keep the scope in the content too, so an unfiltered recall still shows where
+the fact applies. Memories without the tag are excluded by `--tag`, so leave
+genuinely global facts untagged and recall them without the filter. This is a
+convention on top of existing tags, not a separate scope field; see #131 for
+the discussion of first-class applicability metadata.
 
 The default compact output is optimized for LLM/agent consumption. It includes
 `id`, `content`, `category`, `importance`, `intent`, `matched_via`, `confidence`,

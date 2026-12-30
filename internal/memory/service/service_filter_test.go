@@ -100,3 +100,68 @@ func TestNativeRecallHonorsCategoryAndSourceFilters(t *testing.T) {
 		t.Errorf("unfiltered recall changed after filtered requests: %v then %v", unfiltered, again)
 	}
 }
+
+// TestNativeTagFilter checks the tag field on every native query path, so a
+// scope:<id> tag isolates one project's memories the same way the CLI --tag
+// flag does.
+func TestNativeTagFilter(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	add := func(id, content string, tags []string) {
+		t.Helper()
+		if err := db.InsertInsight(&model.Insight{ID: id, Content: content,
+			Category: model.CategoryDecision, Source: "agent", Importance: 5,
+			Tags: tags, Entities: []string{}, CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("project-a", "error responses use problem details", []string{"scope:project-a"})
+	add("project-b", "error responses use the custom envelope", []string{"scope:project-b"})
+	add("global", "error responses never leak stack traces", []string{})
+
+	service := New(db, nil)
+	ids := func(request string) []string {
+		t.Helper()
+		value, err := service.Dispatch(context.Background(), []byte(request))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		switch result := value.(type) {
+		case search.RecallResponse:
+			for _, r := range result.Results {
+				got = append(got, r.Insight.ID)
+			}
+		case []*model.Insight:
+			for _, r := range result {
+				got = append(got, r.ID)
+			}
+		case []search.ScoredInsight:
+			for _, r := range result {
+				got = append(got, r.Insight.ID)
+			}
+		default:
+			t.Fatalf("unexpected result type %T", value)
+		}
+		slices.Sort(got)
+		return got
+	}
+	for _, tc := range []struct {
+		name, request string
+		want          []string
+	}{
+		{"recall tag", `{"operation":"native.recall","query":"error responses","tag":"scope:project-a"}`, []string{"project-a"}},
+		{"basic recall tag", `{"operation":"native.recall","query":"error","basic":true,"tag":"scope:project-b"}`, []string{"project-b"}},
+		{"search tag", `{"operation":"native.search","query":"error responses","tag":"scope:project-a"}`, []string{"project-a"}},
+		{"unknown tag", `{"operation":"native.recall","query":"error responses","tag":"scope:missing"}`, []string{}},
+		{"unfiltered", `{"operation":"native.search","query":"error responses"}`, []string{"global", "project-a", "project-b"}},
+	} {
+		if got := ids(tc.request); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

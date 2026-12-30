@@ -160,6 +160,9 @@ mnemon recall "为什么选择 Qdrant" --intent WHY
 # 按分类/来源过滤
 mnemon recall "auth" --cat decision --source agent
 
+# 只在某个 scope 内召回（见下文「用标签限定记忆的适用范围」）
+mnemon recall "error responses" --tag scope:project-a
+
 # 简单 SQL LIKE 匹配（更快，无图遍历）
 mnemon recall "auth" --basic
 
@@ -210,6 +213,7 @@ mnemon forget <id>
 | `--intent` | (自动检测) | 覆盖意图：`WHY`、`WHEN`、`ENTITY`、`GENERAL` |
 | `--cat` | | 按分类过滤 |
 | `--source` | | 按来源过滤 |
+| `--tag` | | 按完整标签精确过滤（`search` 同样支持） |
 | `--basic` | `false` | 使用简单 SQL LIKE 匹配代替智能召回 |
 | `--brief` | `false` | 输出仅含短摘要的紧凑 JSON；使用 `mnemon show <id>` 获取选中项全文 |
 | `--excerpt-chars` | `240` | 每条 `--brief` 摘要最多包含的 Unicode 字符数 |
@@ -217,8 +221,26 @@ mnemon forget <id>
 | `--judge-min` | `0.5` | 使用 `--judge` 时保留结果所需的最低 judge 相关度（0-1） |
 | `--verbose` | `false` | 输出完整召回响应（signals、meta、时间戳） |
 
-`--cat` 和 `--source` 按存储值精确匹配（区分大小写）；同时指定时须两者都匹配。
-智能召回与 `--basic` 均适用。
+`--cat`、`--source` 和 `--tag` 按存储值精确匹配（区分大小写）；`--tag`
+必须与某个完整存储标签相等，前缀不算匹配。同时指定多个过滤条件时须全部匹配。
+智能召回与 `--basic` 均适用，`search` 的 `--tag` 行为相同。
+
+#### 用标签限定记忆的适用范围
+
+只在某个上下文（项目、仓库或客户）内成立的记忆，可以把适用范围写成标签，
+而不必只靠内容本身表达：
+
+```bash
+mnemon remember "API error responses use RFC 7807 problem details" \
+  --cat decision --imp 5 --tags "scope:project-a" --source agent
+mnemon recall "error responses" --tag scope:project-a
+mnemon search "error responses" --tag scope:project-a
+```
+
+内容里也应保留适用范围，这样不带过滤的召回仍能看出这条事实适用于哪里。
+没有该标签的记忆会被 `--tag` 排除，所以真正全局的事实不要打 scope 标签，
+召回时也不带过滤。这是在现有标签之上的约定，不是独立的 scope 字段；
+一等适用范围元数据的讨论见 #131。
 
 默认紧凑输出针对 LLM/agent 消费优化，包含 `id`、`content`、`category`、
 `importance`、`intent`、`matched_via`、`confidence` 和 `score`。使用

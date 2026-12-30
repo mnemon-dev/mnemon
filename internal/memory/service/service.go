@@ -28,6 +28,7 @@ type Request struct {
 	Basic     bool   `json:"basic,omitempty"`
 	Category  string `json:"category,omitempty"`
 	Source    string `json:"source,omitempty"`
+	Tag       string `json:"tag,omitempty"`
 }
 
 type Service struct {
@@ -96,7 +97,7 @@ func (s *Service) Dispatch(ctx context.Context, raw []byte) (any, error) {
 
 func (s *Service) query(req Request, vector []float64, intent *search.Intent) (any, error) {
 	if req.Operation == "native.recall" && req.Basic {
-		results, err := s.db.QueryInsights(store.QueryFilter{Keyword: req.Query, Category: req.Category, Source: req.Source, Limit: req.Limit})
+		results, err := s.db.QueryInsights(store.QueryFilter{Keyword: req.Query, Category: req.Category, Source: req.Source, Tag: req.Tag, Limit: req.Limit})
 		if err == nil {
 			ids := make([]string, len(results))
 			for i, result := range results {
@@ -111,7 +112,7 @@ func (s *Service) query(req Request, vector []float64, intent *search.Intent) (a
 		return nil, err
 	}
 	if req.Operation == "native.search" {
-		results := search.KeywordSearch(all, req.Query, req.Limit)
+		results := search.KeywordSearch(search.Filter{Tag: req.Tag}.Apply(all), req.Query, req.Limit)
 		ids := make([]string, len(results))
 		for i, result := range results {
 			ids[i] = result.Insight.ID
@@ -121,7 +122,7 @@ func (s *Service) query(req Request, vector []float64, intent *search.Intent) (a
 	}
 	entities := graph.ExtractEntitiesIndexed(req.Query, store.KnownEntities(all))
 	response, err := search.IntentAwareRecallFiltered(s.db, all, req.Query, vector, entities, req.Limit, intent,
-		search.Filter{Category: req.Category, Source: req.Source})
+		search.Filter{Category: req.Category, Source: req.Source, Tag: req.Tag})
 	if err == nil {
 		ids := make([]string, len(response.Results))
 		for i, result := range response.Results {
