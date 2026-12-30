@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	_ "modernc.org/sqlite"
 
@@ -505,6 +506,7 @@ const (
 	lexIdent sqlLexKind = iota
 	lexString
 	lexPunct
+	lexOther
 )
 
 type sqlLexToken struct {
@@ -604,7 +606,7 @@ func lexSQLTokensDetailed(s string) ([]sqlLexToken, error) {
 	var out []sqlLexToken
 	for i, n := 0, len(s); i < n; {
 		switch c := s[i]; {
-		case unicode.IsSpace(rune(c)):
+		case c < utf8.RuneSelf && unicode.IsSpace(rune(c)):
 			i++
 		case c == '-' && i+1 < n && s[i+1] == '-':
 			for i += 2; i < n && s[i] != '\n'; i++ {
@@ -641,8 +643,19 @@ func lexSQLTokensDetailed(s string) ([]sqlLexToken, error) {
 			for i++; i < n && isASCIIIdent(s[i], true); i++ {
 			}
 			out = append(out, sqlLexToken{text: strings.ToUpper(s[start:i]), kind: lexIdent, start: start, end: i})
+		case c >= '0' && c <= '9':
+			start := i
+			for i++; i < n && s[i] >= '0' && s[i] <= '9'; i++ {
+			}
+			out = append(out, sqlLexToken{text: s[start:i], kind: lexOther, start: start, end: i})
 		default:
-			i++
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if unicode.IsSpace(r) {
+				i += size
+				continue
+			}
+			out = append(out, sqlLexToken{text: s[i : i+size], kind: lexOther, start: i, end: i + size})
+			i += size
 		}
 	}
 	return out, nil
