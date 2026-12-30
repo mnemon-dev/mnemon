@@ -73,7 +73,9 @@ func TestFreehandSetup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(raw), "---\nname: mnemon\ndescription: ") || !strings.Contains(string(raw), "mnemon recall") {
+	// Git can check out the embedded Markdown with CRLF on Windows.
+	skill := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	if !strings.HasPrefix(skill, "---\nname: mnemon\ndescription: ") || !strings.Contains(skill, "mnemon recall") {
 		t.Fatal("expected a discoverable Freehand skill with recall guidance")
 	}
 	run(true, true)
