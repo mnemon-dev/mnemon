@@ -532,6 +532,8 @@ make help           # 显示所有目标
 
 **可选**：[Ollama](https://ollama.ai) 或 OpenAI 兼容的嵌入服务器
 
+Docker、Compose、Ollama 嵌入向量和发布配置见[开发与部署](DEPLOYMENT.md)。
+
 ## 独立数据库引擎
 
 经典 `mnemon` 继续使用 `mnemon.db`。`remember`、`recall`、`search`、`triage`、`setup`、Hook 和 Web 界面保持原有存储方式。安装独立引擎不会自动迁移已有数据。
